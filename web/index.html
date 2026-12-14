@@ -255,7 +255,7 @@
       <button class="btn-sec" id="aboutSuggest" type="button"><svg><use href="#i-plus"/></svg><span data-i18n="suggest"></span></button>
       <a class="btn-sec about-tip" id="aboutTip" target="_blank" rel="noopener" hidden><svg><use href="#i-beer"/></svg><span data-i18n="tip"></span></a>
       <button class="btn-sec" id="aboutInstalar" type="button"><svg><use href="#i-install"/></svg><span data-i18n="inst.boton">Instalar en el móvil</span></button>
-      <button class="btn-sec about-plus" id="aboutPlus" type="button" hidden><svg><use href="#i-sparkle"/></svg><span data-i18n="plus.boton">TabiBite Plus</span></button>
+      <button class="btn-sec about-plus" id="aboutPlus" type="button" hidden><svg><use href="#i-mail"/></svg><span data-i18n="plus.boton">Avísame de novedades</span></button>
     </div>
     <p class="about-small" id="aboutThanks" hidden></p>
     <p class="about-small" id="aboutStats"></p>
@@ -376,27 +376,21 @@
   </div>
 </div>
 
-<!-- Lista de espera de TabiBite Plus (tabibite.com/#plus) -->
+<!-- «Avísame de novedades» (tabibite.com/#novedades; #plus sigue funcionando). Antes, lista de espera de TabiBite Plus -->
 <div class="modal" id="plusModal" role="dialog" aria-modal="true" aria-labelledby="plusTitle" hidden>
   <div class="modal-card plus-card">
     <div class="modal-head">
-      <h2 id="plusTitle" data-i18n="plus.title">TabiBite Plus</h2>
+      <h2 id="plusTitle" data-i18n="plus.title">Avísame de novedades</h2>
       <button class="icon-btn" data-close data-i18n-aria="close"><svg><use href="#i-x"/></svg></button>
     </div>
     <form id="plusForm" novalidate>
       <p class="plus-intro" data-i18n="plus.intro"></p>
       <ul class="plus-que">
-        <li><span class="plus-ic"><svg aria-hidden="true"><use href="#i-pin"/></svg></span><span data-i18n="plus.q1"></span></li>
-        <li><span class="plus-ic"><svg aria-hidden="true"><use href="#i-globe"/></svg></span><span data-i18n="plus.q2"></span></li>
-        <li><span class="plus-ic"><svg aria-hidden="true"><use href="#i-star"/></svg></span><span data-i18n="plus.q3"></span></li>
+        <li><span class="plus-ic"><svg aria-hidden="true"><use href="#i-globe"/></svg></span><span data-i18n="plus.q1"></span></li>
+        <li><span class="plus-ic"><svg aria-hidden="true"><use href="#i-pin"/></svg></span><span data-i18n="plus.q2"></span></li>
+        <li><span class="plus-ic"><svg aria-hidden="true"><use href="#i-check"/></svg></span><span data-i18n="plus.q3"></span></li>
       </ul>
       <label class="campo"><span data-i18n="plus.email">Tu email</span><input name="email" type="email" maxlength="120" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false"></label>
-      <fieldset class="aviso-tipos plus-interes">
-        <legend data-i18n="plus.interes">¿Qué te encajaría más? (opcional)</legend>
-        <label class="aviso-tipo"><input type="radio" name="interes" value="anual"><span data-i18n="plus.anual">Un plan anual</span></label>
-        <label class="aviso-tipo"><input type="radio" name="interes" value="pase"><span data-i18n="plus.pase">Un pase para un viaje</span></label>
-        <label class="aviso-tipo"><input type="radio" name="interes" value="nose"><span data-i18n="plus.nose">Aún no lo sé</span></label>
-      </fieldset>
       <label class="check"><input type="checkbox" name="consiento"><span data-i18n="plus.consiento"></span></label>
       <label class="trampa" aria-hidden="true">No rellenar<input name="web2" tabindex="-1" autocomplete="off"></label>
       <p class="aviso-error" id="plusError" role="alert" hidden></p>

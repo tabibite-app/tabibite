@@ -72,7 +72,7 @@ function guardarAviso_(a) {
    (empieza por «Privada», así que nunca sale en la web). No manda emails: el panel de métricas te dice cuántos hay.
    Si alguien se apunta dos veces con el mismo email, queda una sola fila. */
 var PESTANA_ESPERA = 'Privada · Lista de espera';
-var INTERES_ESPERA = { anual: 'Plan anual', pase: 'Pase para un viaje', nose: 'Aún no lo sabe' };
+var INTERES_ESPERA = { anual: 'Plan anual', pase: 'Pase para un viaje', nose: 'Aún no lo sabe', novedades: 'Novedades' };
 function guardarEspera_(filas) {
   if (!Array.isArray(filas) || !filas.length || filas.length > 500) return '{"error":"espera"}';
   var cerrojo = LockService.getScriptLock();

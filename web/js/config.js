@@ -65,7 +65,7 @@ TB.CONFIG = {
   lanzamiento: '',
   pronto: ['portugal', 'italia'],
 
-  // 4) TABIBITE PLUS: lista de espera (tabibite.com/#plus). Los emails se guardan en tu servidor y se copian a la
+  // 4) «AVÍSAME DE NOVEDADES» (tabibite.com/#novedades; #plus sigue valiendo). Antes era la lista de espera del Plus. Los emails se guardan en tu servidor y se copian a la
   //    pestaña privada «Privada · Lista de espera» de tu hoja. Los ves en tu panel de métricas.
   //    esperaVisible: el botón «TabiBite Plus» en «Sobre la guía» durante la beta (desde el lanzamiento sale siempre).
   esperaVisible: false,

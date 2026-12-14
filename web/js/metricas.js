@@ -20,7 +20,7 @@
     telegram: 'Telegram', buscadores: 'Otros buscadores', chatgpt: 'Asistentes (ChatGPT…)', otros: 'Otras webs', directo: 'Directo, WhatsApp o app' };
   var LISTAS = { carretera: 'Paradas de carretera', portugal: 'Portugal', italia: 'Italia' };
   var EVENTOS = [['compartir', 'Fichas compartidas'], ['favorito', 'Favoritos añadidos'], ['cerca', '«Cerca de mí»'], ['web', 'Clics a la web del sitio'],
-    ['instalar', 'Instalaciones'], ['guia', 'Guía de instalar abierta'], ['aviso', 'Avisos enviados'], ['plus_ver', 'Lista de espera vista'], ['plus_alta', 'Altas en la lista de espera']];
+    ['instalar', 'Instalaciones'], ['guia', 'Guía de instalar abierta'], ['aviso', 'Avisos enviados'], ['plus_ver', '«Avísame de novedades» visto'], ['plus_alta', 'Altas en «Avísame de novedades»']];
   var INTERES = { anual: 'Plan anual', pase: 'Pase para un viaje', nose: 'Aún no lo sabe', '': 'No ha contestado' };
   var DESDE = { enlace: 'Enlace tabibite.com/#plus', acerca: 'Botón en «Sobre la guía»', provincia: 'Aviso en una provincia', '': 'Otro' };
   var PERIODOS = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['7', '7 días'], ['28', '28 días'], ['todo', 'Todo']];
@@ -230,7 +230,7 @@
       (sinCopiar ? '<p class="sub">' + (sinCopiar === 1 ? '1 alta aún no está' : n(sinCopiar) + ' altas aún no están') + ' en tu hoja (pestaña «Privada · Lista de espera»): se copian solas cuando la hoja tenga el script nuevo. Aquí no se pierde ninguna.</p>' : '') +
       (total ? '<div class="rejilla"><div>' + '<p class="sub">Qué les encajaría</p>' + barras(filasI, total, true) + '</div><div><p class="sub">Por dónde se apuntaron</p>' + barras(filasD, total, true) + '</div></div>' +
         '<p style="margin:14px 0 0"><button type="button" class="salir" id="bajarEspera" style="padding:10px 14px;border:1px solid var(--line);border-radius:12px;color:var(--blue);background:#fff">Descargar los emails (CSV)</button></p>' : '<p class="vacio">Todavía no se ha apuntado nadie.</p>');
-    return '<div style="margin-bottom:12px">' + tarjeta('Lista de espera de TabiBite Plus', 'Desde el principio, sin repetidos. Los emails solo los ves tú.', cuerpo, true) + '</div>';
+    return '<div style="margin-bottom:12px">' + tarjeta('Avísame de novedades', 'Desde el principio (incluida la antigua lista de espera del Plus), sin repetidos. Los emails solo los ves tú.', cuerpo, true) + '</div>';
   }
   function bajarEspera() {
     var csv = '\ufeffFecha;Email;Le encajaría;Idioma;Desde\r\n' + (espera.filas || []).map(function (a) {

@@ -74,14 +74,14 @@ async function enviarEnlaceMetricas() {
   } catch (e) { console.error('métricas: no pude enviar el enlace', e.message); }
 }
 
-/* ---------- Lista de espera de TabiBite Plus ----------
+/* ---------- «Avísame de novedades» (antes, lista de espera de TabiBite Plus) ----------
    La web manda email + consentimiento + una pregunta. Se guarda en este servidor (una línea por alta, nunca se borra
    nada al actualizar el código) y, cada 10 minutos, se copia a la pestaña privada «Privada · Lista de espera» de la hoja
    (cuando la hoja tenga el script nuevo; mientras, se queda aquí y se reintenta). Pablo la ve en su panel de métricas. */
 const ESPERA_DIR = DATOS + '/espera';
 const ESPERA = ESPERA_DIR + '/altas.jsonl';
 const ESPERA_ENVIADAS = ESPERA_DIR + '/enviadas';
-const INTERES = ['anual', 'pase', 'nose'];
+const INTERES = ['anual', 'pase', 'nose', 'novedades'];   // 'novedades': altas de «Avísame de novedades» (modelo mixto, 14/12)
 const limitesEspera = new Map();
 function dentroLimiteEspera(ip) {
   const ahora = Date.now(), h = 3600000;

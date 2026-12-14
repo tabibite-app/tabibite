@@ -421,13 +421,8 @@
     return '<div class="cerca-head"><h4>' + esc(t('cerca.titulo', { lugar: L })) + '</h4><p>' +
       esc(tot > S.cercaN ? t('cerca.sub', { n: S.cercaN, lugar: L }) : t('cerca.subTodo', { km: km, lugar: L })) + '</p></div>';
   }
-  // Desde el lanzamiento, en cada provincia: cuántos sitios más hay en TabiBite Plus (solo el número, nunca cuáles)
-  function avisoPlus() {
-    var pl = S.summary && S.summary.plus, n = pl && pl.provs && S.prov ? pl.provs[S.prov] || 0 : 0;
-    if (S.scope !== 'prov' || n < 3) return '';
-    return '<button class="plus-aviso" type="button" data-act="plus"><span class="plus-ic"><svg aria-hidden="true"><use href="#i-sparkle"/></svg></span>' +
-      '<span class="plus-aviso-txt">' + esc(t('plus.aviso', { n: TB.fmtInt(n), prov: provByCode(S.prov).name })) + '</span><b>' + esc(t('plus.avisoBtn')) + '</b></button>';
-  }
+  // Modelo mixto (14/12): ya no hay aviso «+N sitios con Plus» en las provincias. Los pendientes ni se cobran ni se
+  // enseñan: salen cuando se confirman. (El servidor sigue contando cuántos hay por provincia, pero la web no lo usa.)
   function renderList(more) {
     var list = $('#list'), n = S.results.length, textN = n - S.cercaN;
     if (!more) { S.shown = 0; list.innerHTML = ''; if (!isDesktop()) $('#listPane').scrollTop = 0; }
@@ -454,7 +449,7 @@
       return;
     }
     var slice = S.results.slice(S.shown, S.shown + PAGE), desde = S.shown;
-    if (!more) list.insertAdjacentHTML('beforeend', avisoPlus() + cabeceraGuardados());
+    if (!more) list.insertAdjacentHTML('beforeend', cabeceraGuardados());
     list.insertAdjacentHTML('beforeend', slice.map(function (x, j) { return (S.cercaN && desde + j === textN ? cercaHead(textN) : '') + cardHtml(x); }).join(''));
     S.shown += slice.length;
   }
@@ -462,7 +457,6 @@
     var act = e.target.closest('[data-act]');
     if (act && act.dataset.act === 'reset') { resetFilters(); applyFilters(); fitAll(); return; }
     if (act && act.dataset.act === 'sugerir') { abrirAviso('nuevo', null, { nombre: S.q }); return; }
-    if (act && act.dataset.act === 'plus') { abrirPlus('provincia'); return; }
     if (act && act.dataset.act === 'pasarGuard') { pasarGuardados(); return; }
     if (act && act.dataset.act === 'pegarGuard') { abrirPegar(); return; }
     if (act && act.dataset.act === 'sugerirLugar') { abrirAviso('nuevo', null, { localidad: S.lugar ? S.lugar.nombre : S.q }); return; }
@@ -1304,7 +1298,7 @@
     }
   }
 
-  /* ---------- Lista de espera de TabiBite Plus ---------- */
+  /* ---------- «Avísame de novedades» (antes, lista de espera de TabiBite Plus) ---------- */
   var plusDesde = '';
   function pintarLegalPlus() {
     var P = C.privacidad || {}, cont = P.contacto || C.owner || '';
@@ -1333,8 +1327,8 @@
     if (!/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[a-z]{2,}$/i.test(email) || email.length > 120) { errorPlus(t('plus.faltaEmail')); f.elements.email.focus(); return; }
     if (!f.elements.consiento.checked) { errorPlus(t('plus.faltaOk')); return; }
     if (f.elements.web2.value) { plusHecho(t('plus.ok')); return; }   // casilla trampa: solo la rellenan los robots
-    var datos = { email: email, consiento: true, interes: (f.querySelector('input[name=interes]:checked') || {}).value || '',
-      idioma: TB.lang, desde: plusDesde, v: 'espera-1' };
+    var datos = { email: email, consiento: true, interes: 'novedades',
+      idioma: TB.lang, desde: plusDesde, v: 'novedades-1' };
     plusEnviando(true);
     TB.Store.plus(datos).then(function () {
       try { localStorage.setItem('tb_plus', '1'); } catch (x) { /* sin almacenamiento */ }
@@ -1351,7 +1345,7 @@
     if (!h) return false;
     if (h === 'en' || h === 'es') { if (TB.lang !== h) switchLang(); setHash(''); return false; }
     if (h === 'instalar' || h === 'install') { setHash(''); abrirInstalar('enlace'); return false; }
-    if (h === 'plus') { setHash(''); abrirPlus('enlace'); return false; }
+    if (h === 'plus' || h === 'novedades') { setHash(''); abrirPlus('enlace'); return false; }
     if (h.indexOf('g-') === 0) { var gs = leerGuardados('#' + h); setHash(''); if (gs) abrirGuardados(gs); else toast(t('guard.malEnlace')); return false; }
     if (h === 'vista-25' || h === 'vista-beta') { location.reload(); return false; }   // lo aplica store.js al cargar
     if (h.indexOf('r-') === 0 && h.length > 2) {
