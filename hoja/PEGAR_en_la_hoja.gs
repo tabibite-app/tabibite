@@ -436,40 +436,53 @@ TB.PROVINCES = [{"code": "01", "name": "Álava", "official": "Araba/Álava", "al
     return String(s || '').split(/[,;|\/]+/).map(function (x) { return x.trim(); }).filter(Boolean)
       .map(function (x) { return x.charAt(0).toUpperCase() + x.slice(1); });
   }
-  /* Categorías para los filtros a partir del "tipo de cocina" escrito a mano (o del nombre si no hay tipo). */
+  /* Categorías de los filtros: lista cerrada de 17, decidida con Pablo el 14/12/2026.
+     Manda la columna «categorias» de la hoja; si está vacía, se deducen del tipo de cocina (o del nombre si no hay tipo).
+     Lo concreto primero y como mucho 2; «Cocina tradicional» solo si no hay nada más concreto. */
   var CAT_RULES = [
-    ['Alta cocina', /alta cocina|gastronomic|estrella|degustacion|bib gourmand/],
-    ['Creativa', /autor|creativ|contemporane|moderna|vanguard|actualizad|bistronom|\bactual\b|fusion|eclectic/],
-    ['Tapas', /\btapa|taberna|bar de |cervecer|gastrobar|raciones|tasca|bodegon|\bpub\b|bar musical/],
-    ['Pintxos', /pintxo|pincho/],
+    ['Alta cocina', /alta cocina|gastronomic|estrella|degustacion|michelin|fine dining/],
+    ['Cocina creativa', /autor|creativ|contemporane|moderna|vanguard|actualizad|bistronom|\bactual\b|fusion|eclectic|innovador/],
+    ['Asador y brasa', /parrill|asador|bras[ae]|barbacoa|carne|chulet|cordero|lechazo|cochinillo|\bpollo|\blena\b|sarmiento|grill/],
     ['Pescado y marisco', /maris[cq]|pescad|pescaito|freidur|gamba|bacalao|pulpo|mariner|\batun\b|ostra/],
     ['Arroces', /arroc|arroz|paella|fideu/],
-    ['Carnes y brasa', /parrill|asador|bras[ae]|barbacoa|carne|chulet|cordero|lechazo|cochinillo|\bpollo|\blena\b|sarmiento|grill/],
-    ['Tradicional', /tradicional|casera|casa de comidas|espanola|castellan|andaluz|gallega|asturian|vasca|catalan|valencian|cantabr|extremen|navarr|madrilen|mallorqu|mancheg|riojan|leones|canari|murcian|almerien|alicantin|aragon|regional|de la tierra|montana|rural|meson|venta|castiz|cocido|menu del dia|menorquin|iberic/],
-    ['Mediterránea', /mediterr/],
-    ['Cocina de mercado', /mercado|producto|temporada|huerta|slow food|organica/],
-    ['Sidrería', /sidrer|llagar/],
-    ['Vinos', /\bvino|bodega|vinoteca|enoteca|vermut/],
-    ['Desayunos y cafés', /cafeter|cafe bar|\bcafe\b|churrer|desayun/],
-    ['Dulces', /pasteler|helader|reposter|panader|dulce|confiter|obrador|pastelaria/],
-    ['Italiana', /italian|pizz|trattor|\bosteri|napolit|roman[ao]|sicilian|veneci|toscan|lombard|ligur|piamont|sard[oa]/],
-    ['Portuguesa', /portugu|tasquinha|cervejaria|petisc/],
-    ['Asiática', /japon|china|chino|corean|tailand|india|asiat|sushi|ramen|vietnam/],
-    ['Latinoamericana', /peruan|mexican|argentin|venezol|latin/],
-    ['Francesa', /frances/],
-    ['Burgers y bocadillos', /hamburgu|burger|bocadill|bocata|sandwich|bifana|francesinha|comida rapida|frankfurt/],
+    ['Sidrería', /sidrer|llagar|sagardotegi/],
+    ['Tapas y raciones', /\btapa|taberna|bar de |cervecer|gastrobar|raciones|tasca|bodegon|\bpub\b|pintxo|pincho|\bbar\b|montadit|tapeo|tasquinha|petisc/],
+    ['Vinos y copas', /\bvino|bodega|vinoteca|enoteca|vermut|coctel|cocktail/],
+    ['Desayunos y dulces', /cafeter|cafe bar|\bcafe\b|churrer|desayun|pasteler|helader|reposter|panader|dulce|confiter|obrador|pastelaria/],
+    ['Bocadillos y burgers', /hamburgu|burger|bocadill|bocata|sandwich|bifana|francesinha|comida rapida|frankfurt|bocater|snack/],
     ['Chiringuito', /chiringuito|playa/],
-    ['Tienda', /tienda|queser|queso|conserva|jamoneria|jamon serrano|ultramarinos|alimentacion|colmado|delicatess|encurtid|comercio/],
-    ['Internacional', /internacional|europea|arabe|marroqu|libanes|persa|irani|bavar|american/],
-    ['Vegetariana', /vegetarian|vegan/],
-    ['Coctelería', /coctel|cocktail/]
+    ['Asiática', /japon|china|chino|corean|tailand|india|asiat|sushi|ramen|vietnam|\bthai\b|nikkei/],
+    ['Italiana', /italian|pizz|trattor|\bosteri|napolit/],
+    ['Latinoamericana', /peruan|mexican|argentin|venezol|latin|colombian|cuban/],
+    ['Cocinas del mundo', /internacional|europea|arabe|marroqu|libanes|persa|irani|bavar|american|frances|portugu|griega|turca|alemana/],
+    ['Tienda y para llevar', /tienda|queser|conserva|jamoneria|ultramarinos|alimentacion|colmado|delicatess|encurtid|comercio|para llevar/]
   ];
-  function deriveCategories(tipo, nombre, extra) {
-    var text = norm(tipo) || norm(nombre), out = [];
-    if (!tipo && extra) text += ' ' + norm(extra);
-    if (!text) return out;
-    for (var i = 0; i < CAT_RULES.length && out.length < 3; i++) if (CAT_RULES[i][1].test(text)) out.push(CAT_RULES[i][0]);
-    if (!tipo && !out.length && /^bar\b/.test(norm(nombre))) out.push('Tapas');
+  var CAT_TRAD = /tradicional|casera|casa de comidas|espanola|castellan|andaluz|gallega|asturian|vasca|catalan|valencian|cantabr|extremen|navarr|madrilen|mallorqu|mancheg|riojan|leones|canari|murcian|almerien|alicantin|aragon|regional|de la tierra|montana|rural|meson|venta|castiz|cocido|menu del dia|menorquin|iberic|mediterr|mercado|producto|temporada|huerta|guiso|cuchara|micolog|setas|caza|ibicen|balear|gaditan|malaguen|sevillan|cordob|onubens|jienens|granadin|zamoran|salmantin|soriana|segovian|abulens|burgal|palentin|vallisolet|conquense|alcarre|toledan|maragat|berciana|slow food|organica|roman[ao]|sicilian|veneci|toscan|lombard|ligur|piamont|sard[oa]|pugli|emilian|minhot|alentejan|transmontan/;
+  // Si el tipo solo dice «tradicional», el nombre puede concretar: «Sidrería…», «Asador…», «Marisquería…», «Bar…»
+  var CAT_NOMBRE = [
+    ['Sidrería', /sidrer|sagardotegi|llagar/], ['Asador y brasa', /asador|parrill|braser|grill/],
+    ['Pescado y marisco', /marisquer|marisco|pescad|mariner|cofradia|freidur|ostra|pulpeir|\bmar\b/], ['Arroces', /arroc|paell/],
+    ['Tapas y raciones', /^(bar|taberna|tasca|cerveceria|bodega|bodegon)\b|\bbar\b|taberna|tasca|cerveceria|gastrobar|pintxo|pincho/],
+    ['Vinos y copas', /vinoteca|\bvinos\b|enoteca|vermu/], ['Desayunos y dulces', /cafeteria|churreria|pasteleria|obrador|confiteria/],
+    ['Chiringuito', /chiringuito/], ['Italiana', /pizzer|trattor/], ['Asiática', /sushi|ramen|\bwok\b/], ['Bocadillos y burgers', /burger|bocater|bocadill/]
+  ];
+  function deriveCategories(tipo, nombre, extra, coleccion) {
+    var t = norm(tipo), n = norm(nombre), out = [], k;
+    if (t) {
+      for (k = 0; k < CAT_RULES.length && out.length < 2; k++) if (CAT_RULES[k][1].test(t)) out.push(CAT_RULES[k][0]);
+      // En las listas de Portugal e Italia su cocina es la «tradicional» (la pizza sigue siendo Italiana)
+      if (coleccion === 'portugal') out = out.map(function (c) { return c === 'Cocinas del mundo' && /portugu/.test(t) ? 'Cocina tradicional' : c; });
+      if (coleccion === 'italia') out = out.map(function (c) { return c === 'Italiana' && !/pizz/.test(t) ? 'Cocina tradicional' : c; });
+      out = out.filter(function (c, j, a) { return a.indexOf(c) === j; });
+      if (out.length > 1) out = out.filter(function (c) { return c !== 'Cocina tradicional'; });
+      if (!out.length && CAT_TRAD.test(t)) out.push('Cocina tradicional');
+      if (!(n && out.length === 1 && out[0] === 'Cocina tradicional')) return out;
+    }
+    // Sin tipo (o si el tipo solo dice «tradicional»), el nombre: «Sidrería…», «Asador…», «Bar…». Solo palabras claras:
+    // el nombre puede despistar («La Estrella» no es alta cocina).
+    for (k = 0; k < CAT_NOMBRE.length; k++) if (CAT_NOMBRE[k][1].test(n)) return [CAT_NOMBRE[k][0]];
+    if (!t && /^(restaurante |hostal |hotel )?(venta|meson|casa de comidas)\b/.test(n)) return ['Cocina tradicional'];
+    if (!t && extra) { var x = norm(extra); for (k = 0; k < CAT_RULES.length; k++) if (CAT_RULES[k][1].test(x)) return [CAT_RULES[k][0]]; }
     return out;
   }
   TB.deriveCategories = deriveCategories;
@@ -489,7 +502,16 @@ TB.PROVINCES = [{"code": "01", "name": "Álava", "official": "Araba/Álava", "al
   // opts.hidden: colecciones que no se muestran (p. ej. ['portugal', 'italia', 'carretera']).
   // Una fila puede estar en varias: "España, Carretera" se sigue viendo en su provincia aunque Carretera esté oculta.
   // Nombres antiguos o equivalentes de categoría que se escriban a mano en la hoja
-  var CAT_ALIAS = { 'fusion': 'Creativa', 'cocina de autor': 'Creativa', 'de autor': 'Creativa', 'autor': 'Creativa', 'creativa': 'Creativa' };
+  var CAT_ALIAS = {
+    // Nombres de antes del 14/12/2026 y formas de escribirlos a mano
+    'tapas': 'Tapas y raciones', 'pintxos': 'Tapas y raciones', 'pinchos': 'Tapas y raciones', 'raciones': 'Tapas y raciones',
+    'carnes y brasa': 'Asador y brasa', 'asador': 'Asador y brasa', 'brasa': 'Asador y brasa',
+    'creativa': 'Cocina creativa', 'fusion': 'Cocina creativa', 'cocina de autor': 'Cocina creativa', 'de autor': 'Cocina creativa', 'autor': 'Cocina creativa',
+    'tradicional': 'Cocina tradicional', 'mediterranea': 'Cocina tradicional', 'cocina de mercado': 'Cocina tradicional',
+    'vinos': 'Vinos y copas', 'cocteleria': 'Vinos y copas', 'desayunos y cafes': 'Desayunos y dulces', 'dulces': 'Desayunos y dulces',
+    'burgers y bocadillos': 'Bocadillos y burgers', 'tienda': 'Tienda y para llevar', 'internacional': 'Cocinas del mundo', 'francesa': 'Cocinas del mundo',
+    'pescado': 'Pescado y marisco', 'marisco': 'Pescado y marisco', 'sidreria': 'Sidrería', 'arroz': 'Arroces'
+  };
   function catAlias(c) { return CAT_ALIAS[norm(c)] || c; }
   /* ---------- Nombres de fuera de España para la búsqueda ---------- */
   // Así «Nápoles», «Naples», «Toscana», «Cerdeña» o «Algarve» encuentran los sitios aunque la hoja diga «Napoli».
@@ -620,7 +642,7 @@ TB.PROVINCES = [{"code": "01", "name": "Álava", "official": "Araba/Álava", "al
       if (rec.urlMaps && !/^https?:\/\//i.test(rec.urlMaps)) rec.urlMaps = '';
       if (rec.web && !/^https?:\/\//i.test(rec.web)) rec.web = /^[\w.-]+\.[a-z]{2,}/i.test(rec.web) ? 'https://' + rec.web : '';
       if (!rec.urlMaps) rec.urlMaps = mapsSearchUrl(rec);
-      if (!rec.categorias.length) rec.categorias = deriveCategories(rec.tipoCocina, rec.nombre, rec.quePedir);
+      if (!rec.categorias.length) rec.categorias = deriveCategories(rec.tipoCocina, rec.nombre, rec.quePedir, rec.coleccion);
       rec.id = idEstable(rec, seen);
       rec._name = norm(nombre);
       rec._text = textoBusqueda(rec);

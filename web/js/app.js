@@ -336,7 +336,7 @@
       h.push('<span class="chip-sep" aria-hidden="true"></span>');
       hasPrices.forEach(function (n) {
         var on = S.prices.indexOf(n) >= 0;
-        h.push('<button class="chip' + (on ? ' on' : '') + '" data-chip="price" data-v="' + n + '" title="' + esc(t('priceTitle')) + '" aria-pressed="' + on + '">' +
+        h.push('<button class="chip' + (on ? ' on' : '') + '" data-chip="price" data-v="' + n + '" title="' + esc(C.rangosPrecio ? t('price.r' + n) + '. ' + t('priceDef') : t('priceTitle')) + '" aria-pressed="' + on + '">' +
           priceTxt(n) + (n === 1 ? ' <span class="chip-soft">' + esc(t('noDrinks')) + '</span>' : '') + '</button>');
       });
     }
@@ -390,7 +390,11 @@
     if (r.pendiente && !full) tags.push('<span class="tag pend">' + esc(t('pend')) + '</span>');
     var kinds = TB.lang === 'es' && r.tipoCocina ? [r.tipoCocina] : r.categorias.map(TB.tCat);
     (full ? kinds : kinds.slice(0, 3)).forEach(function (c) { tags.push('<span class="tag">' + esc(c) + '</span>'); });
-    if (r.precio) tags.push('<span class="tag price">' + priceTxt(r.precio) + ' <span class="tag-soft">' + esc(t('noDrinks')) + '</span></span>');
+    if (r.precio) {
+      var rango = C.rangosPrecio ? t('price.r' + r.precio) : '';
+      tags.push('<span class="tag price"' + (rango ? ' title="' + esc(rango + '. ' + t('priceDef')) + '"' : '') + '>' + priceTxt(r.precio) + ' <span class="tag-soft">' +
+        esc(rango && full ? rango + ' · ' + t('noDrinks') : t('noDrinks')) + '</span></span>');
+    }
     if (full && r.reserva) tags.push('<span class="tag' + (r.reserva === 'imprescindible' ? ' warn' : '') + '">' + esc(t('book.' + r.reserva)) + '</span>');
     if (full && d != null) tags.push('<span class="tag">' + esc(t('away', { d: TB.fmtDistance(d) })) + '</span>');
     if (r.lat == null) tags.push('<span class="tag nopin">' + esc(t('noPin')) + '</span>');

@@ -21,6 +21,8 @@
       whyGo: 'Por qué ir', whatToOrder: 'Qué pedir', recBy: 'Recomendado por {who}', tried: 'Probado por {owner}', checked: 'Comprobado en {date}',
       'book.recomendada': 'Reserva recomendada', 'book.imprescindible': 'Imprescindible reservar', 'book.no': 'No aceptan reservas',
       isNew: 'Nuevo', noPin: 'Ubicación pendiente', noDrinks: 'sin bebida', away: 'a {d}', priceTitle: 'Precio medio por persona, sin bebida',
+      'price.r1': 'Hasta 30 €', 'price.r2': '30–50 €', 'price.r3': '50–100 €', 'price.r4': 'Más de 100 €',
+      priceDef: 'Por persona, sin bebida: uno o dos entrantes, un principal y postre. Si solo hay menú, lo que cuesta el menú.',
       provTitle: 'Elige provincia', listsTitle: 'Listas especiales', listsSub: 'Fuera de España y paradas de carretera', provFilter: 'Filtrar provincias', places: '{n} sitios', place: '{n} sitio', noMatches: 'Sin coincidencias',
       'chip.all': 'Todos', 'chip.prov': 'Provincia', 'chip.spain': 'España', 'chip.lists': 'Listas especiales', 'chip.road': 'Carretera', 'chip.favs': 'Guardados', 'chip.new': 'Novedades',
       'chip.bbox': 'Zona del mapa', 'chip.tried': 'Probados', 'chip.triedTitle': 'Sitios que ha probado {owner}', 'chip.islaTitle': 'Solo los de esta isla ({n})', isla: 'Isla', 'resena.mas': 'Leer entera', 'chip.imp': 'Imprescindibles', 'chip.impTitle': 'Los que {owner} le mandaría a un amigo', imp: 'Imprescindible',
@@ -140,6 +142,8 @@
       whyGo: 'Why go', whatToOrder: 'What to order', recBy: 'Recommended by {who}', tried: 'Tried by {owner}', checked: 'Last checked {date}',
       'book.recomendada': 'Booking advised', 'book.imprescindible': 'Booking essential', 'book.no': 'No bookings',
       isNew: 'New', noPin: 'Location pending', noDrinks: 'without drinks', away: '{d} away', priceTitle: 'Average price per person, without drinks',
+      'price.r1': 'Up to €30', 'price.r2': '€30–50', 'price.r3': '€50–100', 'price.r4': 'Over €100',
+      priceDef: 'Per person, without drinks: one or two starters, a main and dessert. If there is only a set menu, its price.',
       provTitle: 'Choose a province', listsTitle: 'Special lists', listsSub: 'Outside Spain and road stops', provFilter: 'Filter provinces', places: '{n} places', place: '{n} place', noMatches: 'No matches',
       'chip.all': 'All', 'chip.prov': 'Province', 'chip.spain': 'Spain', 'chip.lists': 'Special lists', 'chip.road': 'Road stops', 'chip.favs': 'Saved', 'chip.new': 'New',
       'chip.bbox': 'Map area', 'chip.tried': 'Tried', 'chip.triedTitle': 'Places {owner} has tried', 'chip.islaTitle': 'Only this island ({n})', isla: 'Island', 'resena.mas': 'Read all', 'chip.imp': 'Must-visit', 'chip.impTitle': 'The ones {owner} would send a friend to', imp: 'Must-visit',
@@ -257,7 +261,11 @@
     'carnes y brasa': 'Grill & meat', 'mediterranea': 'Mediterranean', 'desayunos y cafes': 'Breakfast & cafés',
     'portuguesa': 'Portuguese', 'italiana': 'Italian', 'asiatica': 'Asian', 'latinoamericana': 'Latin American', 'francesa': 'French',
     'burgers y bocadillos': 'Burgers & sandwiches', 'chiringuito': 'Beach bar', 'tienda': 'Food shop', 'internacional': 'International',
-    'cocteleria': 'Cocktails', 'fusion': 'Fusion'
+    'cocteleria': 'Cocktails', 'fusion': 'Fusion',
+    // Las 17 categorías de los filtros (14/12/2026)
+    'cocina tradicional': 'Traditional', 'tapas y raciones': 'Tapas & sharing plates', 'asador y brasa': 'Grill & roasts', 'cocina creativa': 'Creative',
+    'vinos y copas': 'Wine & drinks', 'desayunos y dulces': 'Breakfast & sweets', 'bocadillos y burgers': 'Sandwiches & burgers',
+    'cocinas del mundo': 'World cuisines', 'tienda y para llevar': 'Food shops & takeaway'
   };
 
   function detect() {
