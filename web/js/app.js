@@ -112,12 +112,14 @@
   function noteOf(r) { return TB.lang === 'en' && r.notaEn ? r.notaEn : r.nota; }
   // Plato de la ficha: en los sitios en los que ha estado Pablo, su favorito; si no, «Qué pedir» comprobado;
   // si no, la especialidad de la casa (investigación). Devuelve el texto; dishLabel, el título que lo acompaña.
+  // Si el plato del Aguacate es «Menú degustación», sale solo eso, sin título (decisión de Pablo, 17/12)
+  function esMenuDeg(x) { return /^men[uú] degustaci[oó]n$/i.test(String(x || '').trim()); }
   function orderOf(r) {
     if (r.platoFavorito) return r.platoFavorito;
     if (r.quePedir) return TB.lang === 'en' && r.quePedirEn ? r.quePedirEn : r.quePedir;
-    return r.especialidad || '';
+    return esMenuDeg(r.especialidad) ? t('tastingMenu') : (r.especialidad || '');
   }
-  function dishLabel(r) { return r.platoFavorito ? t('favDish') : r.quePedir ? t('whatToOrder') : t('houseDish'); }
+  function dishLabel(r) { return r.platoFavorito ? t('favDish') : r.quePedir ? t('whatToOrder') : esMenuDeg(r.especialidad) ? '' : t('houseDish'); }
 
   /* ---------- Datos (por partes: ver js/store.js) ---------- */
   // Guarda lo que va llegando; una ficha completa no se pisa con una tarjeta de búsqueda
@@ -505,7 +507,7 @@
   /* ---------- Ficha ---------- */
   function setBlock(el, label, text) {
     if (!text) { el.hidden = true; return; }
-    el.innerHTML = '<b>' + esc(label) + '</b>' + esc(text); el.hidden = false;
+    el.innerHTML = label ? '<b>' + esc(label) + '</b>' + esc(text) : '<span class="d-solo">' + esc(text) + '</span>'; el.hidden = false;
   }
   // Tu reseña en X: el texto del tuit, la fecha y el enlace (el tuit no se incrusta: sin rastreo ni cookies de X)
   function paintResena(r) {

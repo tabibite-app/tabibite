@@ -288,6 +288,7 @@ button.tag.lista{cursor:pointer;font-family:inherit;line-height:inherit}
 .d-block b{display:block;font-size:12px;color:var(--ink-3);font-weight:600;margin-bottom:2px}
 .d-order{background:var(--blue-50)}
 .d-order b{color:var(--blue-d)}
+.d-solo{font-weight:600;color:var(--blue-d)}
 .d-photo{display:block;width:calc(100% + 40px);margin:-8px -20px 14px;height:190px;object-fit:cover;border-radius:22px 22px 0 0;background:var(--bg)}
 .d-tried{display:inline-flex;align-items:center;gap:5px;margin:8px 0 0;font-size:13px;font-weight:700;color:#0f766e;background:#ecfdf5;border-radius:999px;padding:4px 10px 4px 8px}
 .d-tried svg{width:15px;height:15px}
