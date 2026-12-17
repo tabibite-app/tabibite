@@ -30,7 +30,7 @@ TB.CONFIG = {
   pendientes: true,
   // Rangos de precio en euros (decididos el 14/12/2026: € hasta 30 €, €€ 30–50 €, €€€ 50–100 €, €€€€ más de 100 €; por persona, sin bebida,
   // uno o dos entrantes, un principal y postre). Se encienden (true) cuando los precios de la hoja estén revisados con esa regla.
-  rangosPrecio: false,
+  rangosPrecio: true,
   hiddenCollections: ['portugal', 'italia', 'carretera'],
 
   sheetCsvUrl: '',
