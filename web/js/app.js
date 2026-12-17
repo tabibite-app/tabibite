@@ -43,6 +43,10 @@
   }
   function isDesktop() { return desktopMQ.matches; }
   function provByCode(code) { return TB.PROVINCES.filter(function (p) { return p.code === code; })[0]; }
+  // En inglés, las provincias con nombre propio en inglés u oficial (18/12). Solo para enseñar: los enlaces #p-… no cambian
+  var PROV_EN = { '07': 'Balearic Islands', '41': 'Seville', '31': 'Navarre', '48': 'Biscay', '20': 'Gipuzkoa', '17': 'Girona', '25': 'Lleida', '32': 'Ourense', '15': 'A Coruña' };
+  function pn(p) { return p ? (TB.lang === 'en' && PROV_EN[p.code]) || p.name : ''; }
+  function provTxt(r) { var p = r.provCode && TB.lang === 'en' ? provByCode(r.provCode) : null; return p ? pn(p) : r.provincia; }
   function provBySlug(sl) { return TB.PROVINCES.filter(function (p) { return TB.slug(p.name) === sl; })[0]; }
   var FLAG = { portugal: 'f-pt', italia: 'f-it', carretera: 'i-car' };
   var SPECIAL = ['carretera', 'portugal', 'italia'];
@@ -83,8 +87,9 @@
   function whereText(r) {
     var parts = [];
     if (r.zona) parts.push(r.zona);
-    if (r.localidad) parts.push(r.localidad);
-    var tail = r.coleccion === 'portugal' || r.coleccion === 'italia' ? collLabel(r.coleccion) : r.provincia;
+    var tail = r.coleccion === 'portugal' || r.coleccion === 'italia' ? collLabel(r.coleccion) : provTxt(r);
+    // En inglés, la capital que se llama como la provincia sale una vez y en inglés: «Seville», no «Sevilla, Seville»
+    if (r.localidad && !(tail !== r.provincia && TB.norm(r.localidad) === TB.norm(r.provincia || ''))) parts.push(r.localidad);
     // En Canarias y Baleares se dice la isla, que es como se orienta la gente («El Cotillo, Fuerteventura»)
     var isla = r.provCode ? islasDe(r.provCode).filter(function (i) { return enIsla(r, i); })[0] : null;
     if (isla) tail = isla.name;
@@ -174,7 +179,7 @@
     var provs = S.summary ? S.summary.provs : {}, out = [];
     TB.PROVINCES.forEach(function (p) {
       var s = provs[p.code];
-      if (s && s.n) out.push({ code: p.code, name: p.name, n: s.n, lng: p.center[0], lat: p.center[1], label: t('bubble', { n: TB.fmtInt(s.n), p: p.name }) });
+      if (s && s.n) out.push({ code: p.code, name: pn(p), n: s.n, lng: p.center[0], lat: p.center[1], label: t('bubble', { n: TB.fmtInt(s.n), p: pn(p) }) });
     });
     return out;
   }
@@ -217,6 +222,7 @@
   }
   function applyFilters(opts) {
     opts = opts || {};
+    if (!opts.salto) S.salto = null;
     var my = ++reqId, sc = scopeOf();
     var slow = setTimeout(function () { if (my === reqId) setLoading(true); }, 180);
     return fetchBase(sc).then(function (d) { return conCerca(sc, d); }).then(function (d) {
@@ -255,6 +261,13 @@
       indexar(cerca.map(function (x) { return x.r; }));
       cerca = cerca.map(function (x) { return { r: S.byId[x.r.id] || x.r, d: x.d, cerca: true, s: 0, k: 0 }; });
       S.cercaN = cerca.length; S.cercaTotal = cerca.length ? d.cerca.total : 0; S.cercaRadio = (d.cerca && d.cerca.radio) || 50;
+      // Nada con lo escrito en la provincia, la lista o la zona: se busca en toda la guía y se dice (revisión del 18/12)
+      if (S.q && !res.length && !cerca.length && !opts.salto && (sc === 'prov' || sc === 'coll' || sc === 'bbox')) {
+        var isla2 = islaActiva();
+        S.salto = { q: S.q, prov: S.prov, coll: S.coll, isla: S.isla, nombre: isla2 ? isla2.name : S.prov ? pn(provByCode(S.prov)) : S.coll ? collLabel(S.coll) : t('salto.zona') };
+        S.prov = ''; S.coll = ''; S.isla = ''; S.bbox = null; setHash('');
+        return applyFilters({ salto: true });
+      }
       S.results = res.concat(cerca);
       var keep = opts.keepMap && (sc === 'prov' || sc === 'coll' || sc === 'bbox' || sc === 'favs');
       if (S.mapReady && !keep) pintarMapa();
@@ -265,6 +278,13 @@
       clearTimeout(slow);
       if (my !== reqId) return;
       setLoading(false);
+      // Una provincia sin ningún sitio (Melilla): el servidor dice «no existe». No es un error: está vacía
+      if (e && e.noExiste && sc === 'prov') {
+        S.scope = sc; S.results = []; S.total = 0; S.cercaN = 0; S.lugar = null; S.islaN = {};
+        if (S.mapReady) { pintarMapa(); TB.Map.showPlace(null); }
+        renderChips(); renderList(); updatePills(); renderNear();
+        return [];
+      }
       renderList();
       if (e && e.zoom) { S.bbox = null; toast(t('toast.zoomIn')); }
       else if (e && e.limite) toast(t('toast.limit'));
@@ -324,7 +344,7 @@
     var h = [];
     var anyFilter = S.q || S.prov || S.coll || S.cats.length || S.prices.length || S.onlyNew || S.onlyTried || S.onlyImp || S.bbox || (S.onlyFavs && isDesktop());
     h.push(chip(t('chip.all'), 'data-chip="all"', !anyFilter));
-    if (S.prov) h.push(chip(provByCode(S.prov).name, 'data-chip="prov"', true, 'prov', 'i-x'));
+    if (S.prov) h.push(chip(pn(provByCode(S.prov)), 'data-chip="prov"', true, 'prov', 'i-x'));
     else h.push(chip(t('chip.spain'), 'data-chip="prov"', false, 'prov', 'i-down'));
     var islas = S.prov && S.islaN ? islasDe(S.prov).filter(function (i) { return S.islaN[i.k]; }) : [];
     if (islas.length > 1) {
@@ -427,11 +447,17 @@
       '<div class="card-top"><div><h3>' + esc(r.nombre) + '</h3><p class="where">' + esc(whereText(r)) + '</p></div>' +
       (x.d != null ? '<span class="dist"' + (x.cerca && S.lugar ? ' title="' + esc(t('cerca.desde', { d: TB.fmtDistance(x.d), lugar: S.lugar.nombre })) + '"' : '') +
         '><svg><use href="#i-pin"/></svg>' + TB.fmtDistance(x.d) + '</span>' : '') + '</div>' +
-      (tags ? '<div class="tags">' + tags + '</div>' : '') +
+      (tags ? '<div class="tags">' + tags + '</div>' : '') + platoTarjeta(r) +
       '<div class="card-actions">' + (r.lat != null ? '<button data-act="map">' + esc(t('seeOnMap')) + '</button>' : '') +
       '<a href="' + esc(r.urlMaps) + '" target="_blank" rel="noopener" data-act="gmaps">' + esc(t('openMapsShort')) + '<svg><use href="#i-ext"/></svg></a></div>' +
       '<button class="icon-btn card-fav' + (fav ? ' on' : '') + '" data-act="fav" aria-label="' + esc(t(fav ? 'favRemove' : 'favAdd')) + '" aria-pressed="' + fav + '"><svg><use href="#' + (fav ? 'i-heart-f' : 'i-heart') + '"/></svg></button>' +
       '</article>';
+  }
+  // El plato, también en la tarjeta (una línea): «Lo que más me gustó · …», «Un plato que pedir · …» o «Menú degustación»
+  function platoTarjeta(r) {
+    var txt = orderOf(r); if (!txt) return '';
+    var lab = dishLabel(r);
+    return '<p class="card-dish' + (r.platoFavorito ? ' fav' : '') + '">' + (lab ? '<b>' + esc(lab) + '</b>' : '') + esc(txt) + '</p>';
   }
   // Cabecera de los sitios de alrededor: «Cerca de Lebrija» o, si no hay nada en el pueblo, «Nada en Trebujena todavía»
   function cercaHead(textN) {
@@ -449,7 +475,7 @@
   function renderList(more) {
     var list = $('#list'), n = S.results.length, textN = n - S.cercaN;
     if (!more) { S.shown = 0; list.innerHTML = ''; if (!isDesktop()) $('#listPane').scrollTop = 0; }
-    var scope = islaActiva() ? t('inScope', { x: islaActiva().name }) : S.prov ? t('inScope', { x: provByCode(S.prov).name }) : S.coll ? ' · ' + collLabel(S.coll) : '';
+    var scope = islaActiva() ? t('inScope', { x: islaActiva().name }) : S.prov ? t('inScope', { x: pn(provByCode(S.prov)) }) : S.coll ? ' · ' + collLabel(S.coll) : '';
     var shownN = S.scope === 'inicio' || S.scope === 'buscar' ? S.total : textN;
     $('#count').innerHTML = S.scope === 'cerca'
       ? '<b>' + TB.fmtInt(n) + '</b> ' + esc(t('nearCount'))
@@ -457,27 +483,56 @@
       : '<b>' + TB.fmtInt(shownN) + '</b> ' + esc(nSites(shownN).replace(/^[\d.,]+\s*/, '')) + esc(scope) +
         (S.cercaN ? ' · ' + esc(t('cerca.count', { n: TB.fmtInt(S.cercaN) })) : '');
     var note = $('#listNote');
-    note.textContent = S.scope === 'inicio' ? t('list.featured')
+    var notaTxt = S.scope === 'inicio' ? t('list.featured')
       : S.scope === 'buscar' && S.total > textN ? t('list.more', { n: TB.fmtInt(textN), total: TB.fmtInt(S.total) })
       : S.scope === 'cerca' && n >= TB.Datos.MAX ? t('list.near', { n: n }) : '';
+    var cob = notaTxt ? '' : notaCobertura(textN);
+    note.innerHTML = cob || esc(notaTxt);
     note.hidden = !note.textContent;
+    // El buscador dice dónde busca
+    var qEl = $('#q'); if (qEl) qEl.placeholder = S.prov ? t('search.phIn', { x: pn(provByCode(S.prov)) }) : S.coll ? t('search.phIn', { x: collLabel(S.coll) }) : t('search.ph');
     renderNearCta();
     if (!n && !more) {
       list.innerHTML = S.onlyFavs
         ? '<div class="empty"><h3>' + esc(t('empty.favsT')) + '</h3><p>' + esc(t('empty.favsD')) + '</p><div class="acciones"><button class="chip" data-act="pegarGuard">' +
           '<svg aria-hidden="true"><use href="#i-addsq"/></svg>' + esc(t('guard.pegar')) + '</button></div></div>'
+        : S.scope === 'prov' && !S.q && !S.cats.length && !S.prices.length && !S.onlyNew && !S.onlyTried && !S.onlyImp
+          ? '<div class="empty"><h3>' + esc(t('cobertura.vacioT', { x: pn(provByCode(S.prov)) })) + '</h3><p>' + esc(t('cobertura.vacioD')) + '</p><div class="acciones">' +
+            '<button class="chip on" data-act="faltaAlguno">' + esc(t('cobertura.boton')) + '</button><button class="chip" data-act="todaGuia">' + esc(t('empty.todaGuia')) + '</button></div></div>'
         : '<div class="empty"><h3>' + esc(S.q ? t('empty.qT', { q: S.q }) : t('empty.T')) + '</h3><p>' + esc(S.q ? t('empty.qD') : t('empty.D')) + '</p><div class="acciones">' +
           (S.q ? '<button class="chip on" data-act="sugerir">' + esc(t('empty.sugerir')) + '</button><button class="chip" data-act="reset">' : '<button class="chip on" data-act="reset">') +
-          esc(t('empty.btn')) + '</button></div></div>';
+          esc(t('empty.btn')) + '</button>' +
+          (!S.q && (S.prov || S.coll || S.bbox) ? '<button class="chip" data-act="todaGuia">' + esc(t('empty.todaGuia')) + '</button>' : '') + '</div></div>';
       return;
     }
     var slice = S.results.slice(S.shown, S.shown + PAGE), desde = S.shown;
-    if (!more) list.insertAdjacentHTML('beforeend', cabeceraGuardados());
+    if (!more) list.insertAdjacentHTML('beforeend', cabeceraGuardados() + cabeceraSalto());
     list.insertAdjacentHTML('beforeend', slice.map(function (x, j) { return (S.cercaN && desde + j === textN ? cercaHead(textN) : '') + cardHtml(x); }).join(''));
     S.shown += slice.length;
   }
+  // «No hay nada con "X" en Teruel: esto es lo de toda la guía» + volver
+  function cabeceraSalto() {
+    if (!S.salto) return '';
+    return '<div class="cerca-head salto-head"><h4>' + esc(t('salto.titulo', { q: S.salto.q, x: S.salto.nombre })) + '</h4><p>' + esc(t('salto.sub')) + '</p>' +
+      '<button class="chip" data-act="volverSalto">' + esc(t('salto.volver', { x: S.salto.nombre })) + '</button></div>';
+  }
+  function volverSalto() {
+    var v = S.salto; if (!v) return;
+    S.salto = null; S.q = ''; $('#q').value = ''; $('#btnClear').hidden = true; S.lugar = null;
+    S.prov = v.prov; S.coll = v.coll; S.isla = v.isla; setHash(currentScopeHash());
+    applyFilters().then(function () { if (S.prov && S.mapReady) TB.Map.fitBbox(provByCode(S.prov).bbox); });
+  }
+  // Línea de cobertura: en las provincias con pocos sitios, decirlo y pedir sugerencias ahí mismo
+  function notaCobertura(n) {
+    if (S.scope !== 'prov' || !S.prov || S.q || islaActiva() || S.cats.length || S.prices.length || S.onlyNew || S.onlyTried || S.onlyImp || n >= 25) return '';
+    return esc(t(n ? 'cobertura.pocos' : 'cobertura.cero', { n: TB.fmtInt(n), x: pn(provByCode(S.prov)) })) +
+      ' <button class="link" data-act="faltaAlguno">' + esc(t('cobertura.boton')) + '</button>';
+  }
   function onListClick(e) {
     var act = e.target.closest('[data-act]');
+    if (act && act.dataset.act === 'volverSalto') { volverSalto(); return; }
+    if (act && act.dataset.act === 'faltaAlguno') { abrirAviso('nuevo', null, { localidad: S.prov ? pn(provByCode(S.prov)) : '' }); return; }
+    if (act && act.dataset.act === 'todaGuia') { S.prov = ''; S.coll = ''; S.isla = ''; S.bbox = null; setHash(''); applyFilters(); return; }
     if (act && act.dataset.act === 'reset') { resetFilters(); applyFilters(); fitAll(); return; }
     if (act && act.dataset.act === 'sugerir') { abrirAviso('nuevo', null, { nombre: S.q }); return; }
     if (act && act.dataset.act === 'pasarGuard') { pasarGuardados(); return; }
@@ -950,7 +1005,7 @@
       return !f || TB.norm(p.name + ' ' + p.official + ' ' + p.alt.join(' ') + ' ' + p.cities.join(' ')).indexOf(f) >= 0;
     }).map(function (p) {
       var n = c.prov[p.code] || 0;
-      return '<button class="prov-btn' + (n ? '' : ' zero') + '" data-prov="' + p.code + '">' + esc(p.name) + '<small>' + n + '</small></button>';
+      return '<button class="prov-btn' + (n ? '' : ' zero') + '" data-prov="' + p.code + '">' + esc(pn(p)) + '<small>' + n + '</small></button>';
     }).join('') || '<p class="empty">' + esc(t('noMatches')) + '</p>';
   }
   // Si lo buscado era un pueblo o una ciudad (p. ej., «Coimbra»), elegir una provincia o una lista lo quita:
@@ -1031,12 +1086,12 @@
     var n = TB.norm(q), c = counts(), items = [];
     var empieza = function (h) { h = TB.norm(h); return h.indexOf(n) === 0 || h.indexOf(' ' + n) >= 0; };
     var islasHit = n.length < 3 ? [] : (TB.ISLAS || []).filter(function (i) { return c.prov[i.prov] && [i.name].concat(i.alt).some(empieza); });
-    islasHit.forEach(function (i) { items.push({ t: 'isla', v: i.k, label: i.name, hint: provByCode(i.prov).name, sub: t('isla') }); });
+    islasHit.forEach(function (i) { items.push({ t: 'isla', v: i.k, label: i.name, hint: pn(provByCode(i.prov)), sub: t('isla') }); });
     TB.PROVINCES.forEach(function (p) {
       var hay = [p.name, p.official].concat(p.alt, p.cities).map(TB.norm);
       var hit = hay.some(function (h) { return h.indexOf(n) === 0 || h.indexOf(' ' + n) >= 0; });
       if (hit && islasHit.some(function (i) { return i.prov === p.code; }) && ![p.name, p.official].some(empieza)) hit = false;
-      if (hit) items.push({ t: 'prov', v: p.code, label: p.name, sub: nSites(c.prov[p.code] || 0), hint: p.cities.filter(function (x) { return TB.norm(x).indexOf(n) === 0; })[0] });
+      if (hit) items.push({ t: 'prov', v: p.code, label: pn(p), sub: nSites(c.prov[p.code] || 0), hint: p.cities.filter(function (x) { return TB.norm(x).indexOf(n) === 0; })[0] });
     });
     ['carretera', 'portugal', 'italia'].forEach(function (k) {
       var lab = TB.norm(TB.COLLECTIONS[k].label + ' ' + TB.COLLECTIONS[k].en);
@@ -1052,7 +1107,7 @@
       TB.Store.buscar({ q: q, n: 6 }).then(function (r) {
         if ($('#q').value.trim() !== q || $('#suggest').hidden || document.activeElement !== $('#q')) return;
         indexar(r.items);
-        paintSuggest(items.concat(r.items.map(function (x) { return { t: 'rest', v: x.id, label: x.nombre, sub: x.localidad || x.provincia }; }), [all]));
+        paintSuggest(items.concat(r.items.map(function (x) { return { t: 'rest', v: x.id, label: x.nombre, sub: x.localidad || provTxt(x) }; }), [all]));
       }, function () { /* sin sugerencias de sitios */ });
     }, TB.Store.remoto ? 220 : 0);
   }
@@ -1202,7 +1257,7 @@
     // «más de 4.700» se lee mejor que «+4.792» y sigue siendo verdad aunque se quite algún sitio
     $('#welcomeTitle').textContent = t('welcome.title', { n: n > 1000 ? t('welcome.more', { n: TB.fmtInt(Math.floor((n - 1) / 100) * 100) }) : TB.fmtInt(n) });
     var top = TB.PROVINCES.slice().sort(function (a, b) { return (c.prov[b.code] || 0) - (c.prov[a.code] || 0); }).slice(0, 4);
-    $('#welcomeProvs').innerHTML = top.map(function (p) { return '<button class="chip" data-prov="' + p.code + '">' + esc(p.name) + '</button>'; }).join('') +
+    $('#welcomeProvs').innerHTML = top.map(function (p) { return '<button class="chip" data-prov="' + p.code + '">' + esc(pn(p)) + '</button>'; }).join('') +
       '<button class="chip prov" data-allprov>' + esc(t('all')) + '<svg><use href="#i-chev"/></svg></button>';
   }
   function updatePills() {
@@ -1222,6 +1277,7 @@
   /* ---------- Idioma ---------- */
   function renderTexts() {
     TB.applyStatic();
+    ['#footLegal', '#aboutLegal'].forEach(function (id) { var l = $(id); if (l) l.href = TB.lang === 'en' ? 'legal.html#en' : 'legal.html'; });
     var bn = $('#brandName'), nm = C.appName || '', m = nm.match(/^(.+?)([A-Z][a-z]+)$/);
     bn.textContent = m ? m[2] : nm;
     if (m) { var a = document.createElement('span'); a.className = 'brand-a'; a.textContent = m[1]; bn.insertBefore(a, bn.firstChild); }
@@ -1239,6 +1295,7 @@
     renderTexts();
     if (!S.summary) return;
     renderWelcome(); renderAbout(); renderChips(); renderList(); updatePills();
+    if (S.mapReady) { TB.Map.setLang(TB.lang); pintarMapa(); }
     if (S.selected) openDetail(S.selected, { keepScroll: true });
     syncLayout();
   }
@@ -1386,6 +1443,7 @@
   function bind() {
     $('#chips').addEventListener('click', onChip);
     $('#list').addEventListener('click', onListClick);
+    $('#listNote').addEventListener('click', onListClick);
     $('#list').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.classList.contains('card')) openDetail(e.target.dataset.id, { fly: true }); });
     var q = $('#q'), tm;
     q.addEventListener('input', function () {

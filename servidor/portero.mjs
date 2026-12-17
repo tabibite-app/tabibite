@@ -458,6 +458,23 @@ var window = globalThis;
 
   /* ---------- Búsqueda y filtros ---------- */
   // filters: { q, prov, coll, cats:[], prices:[], favs:Set|null, bbox:[w,s,e,n]|null, onlyNew:bool, newDays }
+  // Sinónimos de antojo (revisión del 18/12): «paella» también trae los arroces, «vermú» las vinotecas…
+  var SINONIMOS = {
+    'paella': 'Arroces', 'paellas': 'Arroces', 'arroz': 'Arroces', 'arroces': 'Arroces', 'fideua': 'Arroces', 'caldero': 'Arroces', 'rice': 'Arroces',
+    'vermu': 'Vinos y copas', 'vermut': 'Vinos y copas', 'vermouth': 'Vinos y copas', 'vino': 'Vinos y copas', 'vinos': 'Vinos y copas', 'copas': 'Vinos y copas',
+    'coctel': 'Vinos y copas', 'cocteles': 'Vinos y copas', 'cocktail': 'Vinos y copas', 'cocktails': 'Vinos y copas', 'wine': 'Vinos y copas',
+    'chuleton': 'Asador y brasa', 'chuleta': 'Asador y brasa', 'brasa': 'Asador y brasa', 'parrilla': 'Asador y brasa', 'asador': 'Asador y brasa',
+    'lechazo': 'Asador y brasa', 'cochinillo': 'Asador y brasa', 'cordero': 'Asador y brasa', 'carne': 'Asador y brasa', 'steak': 'Asador y brasa', 'grill': 'Asador y brasa',
+    'marisco': 'Pescado y marisco', 'mariscos': 'Pescado y marisco', 'pescado': 'Pescado y marisco', 'pescaito': 'Pescado y marisco', 'seafood': 'Pescado y marisco', 'fish': 'Pescado y marisco',
+    'tapas': 'Tapas y raciones', 'tapa': 'Tapas y raciones', 'tapeo': 'Tapas y raciones', 'raciones': 'Tapas y raciones', 'pintxos': 'Tapas y raciones', 'pinchos': 'Tapas y raciones',
+    'desayuno': 'Desayunos y dulces', 'desayunos': 'Desayunos y dulces', 'churros': 'Desayunos y dulces', 'dulces': 'Desayunos y dulces', 'pasteles': 'Desayunos y dulces',
+    'helado': 'Desayunos y dulces', 'helados': 'Desayunos y dulces', 'breakfast': 'Desayunos y dulces',
+    'bocadillo': 'Bocadillos y burgers', 'bocadillos': 'Bocadillos y burgers', 'bocata': 'Bocadillos y burgers', 'hamburguesa': 'Bocadillos y burgers', 'burger': 'Bocadillos y burgers', 'sandwich': 'Bocadillos y burgers',
+    'sidra': 'Sidrería', 'cider': 'Sidrería', 'sushi': 'Asiática', 'ramen': 'Asiática', 'japones': 'Asiática', 'japonesa': 'Asiática', 'pizza': 'Italiana', 'pizzas': 'Italiana', 'pasta': 'Italiana',
+    'tacos': 'Latinoamericana', 'ceviche': 'Latinoamericana', 'degustacion': 'Alta cocina', 'tasting': 'Alta cocina', 'playa': 'Chiringuito', 'beach': 'Chiringuito',
+    'guisos': 'Cocina tradicional', 'cuchara': 'Cocina tradicional', 'casera': 'Cocina tradicional'
+  };
+  TB.SINONIMOS = SINONIMOS;
   function filterRecords(records, f) {
     f = f || {};
     var tokens = norm(f.q).split(' ').filter(Boolean);
@@ -481,6 +498,7 @@ var window = globalThis;
           if (inName === 0 || r._name.indexOf(' ' + tk) > 0) score += 10;
           else if (inName > 0) score += 6;
           else if (r._text.indexOf(tk) >= 0) score += 2;
+          else if (SINONIMOS[tk] && r.categorias && r.categorias.indexOf(SINONIMOS[tk]) >= 0) score += 1;
           else { ok = false; break; }
         }
         if (!ok) continue;
@@ -821,7 +839,9 @@ var window = globalThis;
       if (!pasa(r)) continue;
       if (tokens.length) {
         var line = L[i], bien = true;
-        for (var t0 = 0; t0 < tokens.length; t0++) if (line.indexOf(tokens[t0]) < 0) { bien = false; break; }
+        // Un antojo («paella», «vermú»…) también vale si el sitio es de esa categoría (la categoría va en la tarjeta)
+        var SIN = TB.SINONIMOS || {}, porCat = function (tk) { return SIN[tk] && line.indexOf('"' + SIN[tk] + '"') > 0; };
+        for (var t0 = 0; t0 < tokens.length; t0++) if (line.indexOf(tokens[t0]) < 0 && !porCat(tokens[t0])) { bien = false; break; }
         if (!bien) continue;
         var cut1 = line.indexOf(CAMPO), cut2 = line.indexOf(CAMPO, cut1 + 1), name = line.slice(0, cut1), text = line.slice(cut1 + 1, cut2);
         for (var t = 0; t < tokens.length; t++) {
@@ -829,6 +849,7 @@ var window = globalThis;
           if (en === 0 || name.indexOf(' ' + tk) > 0) s += 10;
           else if (en > 0) s += 6;
           else if (text.indexOf(tk) >= 0) s += 2;
+          else if (porCat(tk)) s += 1;
           else { bien = false; break; }
         }
         if (!bien) continue;

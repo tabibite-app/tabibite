@@ -306,7 +306,9 @@
       if (!pasa(r)) continue;
       if (tokens.length) {
         var line = L[i], bien = true;
-        for (var t0 = 0; t0 < tokens.length; t0++) if (line.indexOf(tokens[t0]) < 0) { bien = false; break; }
+        // Un antojo («paella», «vermú»…) también vale si el sitio es de esa categoría (la categoría va en la tarjeta)
+        var SIN = TB.SINONIMOS || {}, porCat = function (tk) { return SIN[tk] && line.indexOf('"' + SIN[tk] + '"') > 0; };
+        for (var t0 = 0; t0 < tokens.length; t0++) if (line.indexOf(tokens[t0]) < 0 && !porCat(tokens[t0])) { bien = false; break; }
         if (!bien) continue;
         var cut1 = line.indexOf(CAMPO), cut2 = line.indexOf(CAMPO, cut1 + 1), name = line.slice(0, cut1), text = line.slice(cut1 + 1, cut2);
         for (var t = 0; t < tokens.length; t++) {
@@ -314,6 +316,7 @@
           if (en === 0 || name.indexOf(' ' + tk) > 0) s += 10;
           else if (en > 0) s += 6;
           else if (text.indexOf(tk) >= 0) s += 2;
+          else if (porCat(tk)) s += 1;
           else { bien = false; break; }
         }
         if (!bien) continue;

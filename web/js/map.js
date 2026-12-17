@@ -62,6 +62,9 @@
     return listo.then(function () { return timeoutFetch(C.mapStyleUrl, 6000); }).then(function (s) {
       if (!s || !s.layers) throw new Error('estilo vacío');
       s = JSON.parse(JSON.stringify(s).split('__ORIGEN__').join(origen));
+      textos = {};
+      s.layers.forEach(function (l) { if (l.layout && l.layout['text-field']) textos[l.id] = l.layout['text-field']; });
+      if (TB.lang === 'en') s.layers.forEach(function (l) { if (textos[l.id]) l.layout['text-field'] = enIngles(textos[l.id]); });
       mode = 'tiles';
       return s;
     }).catch(function () {
@@ -81,7 +84,7 @@
       el.style.width = el.style.height = size + 'px';
       el.textContent = p.point_count_abbreviated;
       el.setAttribute('role', 'button');
-      el.setAttribute('aria-label', n + ' sitios. Acercar');
+      el.setAttribute('aria-label', TB.t ? TB.t('map.acercar', { n: n }) : n + ' sitios. Acercar');
       el.addEventListener('click', function (e) {
         e.stopPropagation();
         var src = map.getSource('r');
@@ -181,7 +184,7 @@
     bubbleMk = {}; bubbleOn = {}; conBurbujas = false;
     if (map && map.getSource('rb')) map.getSource('rb').setData({ type: 'FeatureCollection', features: [] });
   }
-  function abbr(n) { return n >= 1000 ? (Math.round(n / 100) / 10).toString().replace('.', ',') + 'k' : String(n); }
+  function abbr(n) { return n >= 1000 ? (Math.round(n / 100) / 10).toString().replace('.', TB.lang === 'en' ? '.' : ',') + 'k' : String(n); }
   function tamBurbuja(n) { return n < 10 ? 36 : n < 50 ? 42 : n < 200 ? 50 : 58; }
   function setBubbles(items) {
     idsEnMapa = {};
@@ -268,7 +271,7 @@
   function showUser(lat, lng) {
     if (!map) return;
     if (!userMarker) {
-      var el = document.createElement('div'); el.className = 'mk-me'; el.setAttribute('aria-label', 'Tu ubicación');
+      var el = document.createElement('div'); el.className = 'mk-me'; el.setAttribute('aria-label', TB.t ? TB.t('map.tu') : 'Tu ubicación');
       userMarker = new maplibregl.Marker({ element: el });
     }
     userMarker.setLngLat([lng, lat]).addTo(map);
@@ -333,7 +336,18 @@
     });
   }
 
+  var textos = {};
+  // En inglés: el nombre inglés si el mapa lo tiene (Seville, Majorca…); si no, el español y luego el local, como antes
+  function enIngles(expr) { return JSON.parse(JSON.stringify(expr).split('["get","name:es"]').join('["coalesce",["get","name:en"],["get","name:es"]]')); }
+  function setLang(lang) {
+    if (!map || mode !== 'tiles') return;
+    Object.keys(textos).forEach(function (id) {
+      if (map.getLayer(id)) try { map.setLayoutProperty(id, 'text-field', lang === 'en' ? enIngles(textos[id]) : textos[id]); } catch (e) { /* capa sin texto */ }
+    });
+  }
+
   TB.Map = {
+    setLang: setLang,
     init: init, setData: setData, setBubbles: setBubbles, select: select, fitBbox: fitBbox, flyTo: flyTo, asegurar: asegurar, showUser: showUser, showPlace: showPlace, refreshFavs: refreshFavs,
     resize: function () { if (map) map.resize(); },
     getBounds: function () { if (!map) return null; var b = map.getBounds(); return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]; },
