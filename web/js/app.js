@@ -96,6 +96,8 @@
   }
   function distOf(r) { return S.user && r.lat != null ? TB.distanceKm(S.user.lat, S.user.lng, r.lat, r.lng) : null; }
   function priceTxt(n) { return n ? new Array(n + 1).join('€') : ''; }
+  function capPrimera(x) { x = String(x || ''); return x.charAt(0).toUpperCase() + x.slice(1); }
+  function minPrimera(x) { x = String(x || ''); return x.charAt(0).toLowerCase() + x.slice(1); }
   function nSites(n) { return t(n === 1 ? 'place' : 'places', { n: TB.fmtInt(n) }); }
   // Islas: en Las Palmas, Santa Cruz de Tenerife y Baleares se puede ver una sola isla (se filtra por su recuadro)
   function islaDe(k) { return (TB.ISLAS || []).filter(function (i) { return i.k === k; })[0] || null; }
@@ -350,6 +352,14 @@
       });
     }
     $('#chips').innerHTML = h.join('');
+    // Leyenda del precio: al elegir uno o varios €, una línea debajo dice cuánto es (en el móvil no hay «title»)
+    var ph = $('#priceHint');
+    if (ph) {
+      var sel = C.rangosPrecio ? S.prices.slice().sort() : [];
+      ph.hidden = !sel.length;
+      if (sel.length) ph.innerHTML = sel.map(function (n) { return '<b>' + priceTxt(n) + '</b> ' + esc(minPrimera(t('price.r' + n))); }).join(' · ') +
+        ' ' + esc(t('perPerson')) + ', ' + esc(t('noDrinks')) + '. <span>' + esc(capPrimera(t('priceDef').replace(/^[^:]*:\s*/, '').replace(/\.\s.*$/, '.'))) + '</span>';
+    }
     var onIsla = $('#chips .chip.isla.on');
     if (onIsla) { var cc = $('#chips'), r1 = onIsla.getBoundingClientRect(), r0 = cc.getBoundingClientRect(); cc.scrollLeft += (r1.left + r1.width / 2) - (r0.left + r0.width / 2); }
     chipsEdges();
@@ -400,9 +410,9 @@
     var kinds = TB.lang === 'es' && r.tipoCocina ? [r.tipoCocina] : r.categorias.map(TB.tCat);
     (full ? kinds : kinds.slice(0, 3)).forEach(function (c) { tags.push('<span class="tag">' + esc(c) + '</span>'); });
     if (r.precio) {
-      var rango = C.rangosPrecio ? t('price.r' + r.precio) : '';
+      var rango = C.rangosPrecio ? minPrimera(t('price.r' + r.precio)) : '';
       tags.push('<span class="tag price"' + (rango ? ' title="' + esc(rango + '. ' + t('priceDef')) + '"' : '') + '>' + priceTxt(r.precio) + ' <span class="tag-soft">' +
-        esc(rango && full ? rango + ' · ' + t('noDrinks') : t('noDrinks')) + '</span></span>');
+        esc(rango ? (full ? rango + ' · ' + t('noDrinks') : rango) : t('noDrinks')) + '</span></span>');
     }
     if (full && r.reserva) tags.push('<span class="tag' + (r.reserva === 'imprescindible' ? ' warn' : '') + '">' + esc(t('book.' + r.reserva)) + '</span>');
     if (full && d != null) tags.push('<span class="tag">' + esc(t('away', { d: TB.fmtDistance(d) })) + '</span>');
