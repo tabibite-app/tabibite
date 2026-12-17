@@ -110,7 +110,14 @@
     return '';
   }
   function noteOf(r) { return TB.lang === 'en' && r.notaEn ? r.notaEn : r.nota; }
-  function orderOf(r) { return TB.lang === 'en' && r.quePedirEn ? r.quePedirEn : r.quePedir; }
+  // Plato de la ficha: en los sitios en los que ha estado Pablo, su favorito; si no, «Qué pedir» comprobado;
+  // si no, la especialidad de la casa (investigación). Devuelve el texto; dishLabel, el título que lo acompaña.
+  function orderOf(r) {
+    if (r.platoFavorito) return r.platoFavorito;
+    if (r.quePedir) return TB.lang === 'en' && r.quePedirEn ? r.quePedirEn : r.quePedir;
+    return r.especialidad || '';
+  }
+  function dishLabel(r) { return r.platoFavorito ? t('favDish') : r.quePedir ? t('whatToOrder') : t('houseDish'); }
 
   /* ---------- Datos (por partes: ver js/store.js) ---------- */
   // Guarda lo que va llegando; una ficha completa no se pisa con una tarjeta de búsqueda
@@ -277,7 +284,7 @@
   // Dentro de cada grupo, un orden que cambia cada día: así no salen siempre los mismos (ni por orden alfabético).
   var DAYN = TB.Datos.diaNum();
   function dayHash(id) { return TB.Datos.rotar(TB.Datos.huella(id), DAYN); }
-  function richness(r) { return (r.pendiente ? 0 : 64) + (r.imprescindible ? 32 : 0) + (r.probado ? 8 : 0) + (TB.isNew(r, C.newDays) ? 4 : 0) + (r.quePedir ? 2 : 0) + (r.tipoCocina || r.categorias.length ? 1 : 0); }
+  function richness(r) { return (r.pendiente ? 0 : 64) + (r.imprescindible ? 32 : 0) + (r.probado ? 8 : 0) + (TB.isNew(r, C.newDays) ? 4 : 0) + (r.quePedir || r.platoFavorito || r.especialidad ? 2 : 0) + (r.tipoCocina || r.categorias.length ? 1 : 0); }
 
   /* ---------- Chips ---------- */
   var topCats = [], hasPrices = [], hasNew = false, hasRoad = false, hasColls = [], hasTried = false, hasImp = false;
@@ -562,7 +569,7 @@
     else tried.hidden = true;
     var tags = tagsHtml(r, distOf(r), true);
     $('#dTags').innerHTML = tags; $('#dTags').hidden = !tags;
-    setBlock($('#dOrder'), t('whatToOrder'), orderOf(r));
+    setBlock($('#dOrder'), dishLabel(r), orderOf(r));
     setBlock($('#dNote'), t('whyGo'), noteOf(r));
     paintResena(r);
     // «Ver más» solo si la ficha completa enseña algo más que la mini: foto, por qué ir, probado, tu reseña, quién lo recomendó o un «qué pedir» largo

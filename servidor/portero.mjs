@@ -193,6 +193,9 @@ var window = globalThis;
     nota: ['nota', 'note', 'comentario', 'resena', 'por que ir', 'nota lista maps'],
     nota_en: ['nota en', 'nota_en', 'note en', 'nota ingles', 'why go'],
     que_pedir: ['que pedir', 'que_pedir', 'plato estrella', 'plato', 'pedir', 'especialidad'],
+    // 17/12/2026: el plato favorito de Pablo (sitios en los que ha estado) y la especialidad de la casa (investigación, sin comprobar)
+    plato_favorito: ['plato favorito', 'plato_favorito', 'mi plato favorito', 'lo que mas me gusto'],
+    especialidad_casa: ['especialidad casa', 'especialidad_casa', 'especialidad de la casa'],
     que_pedir_en: ['que pedir en', 'que_pedir_en', 'what to order'],
     probado: ['probado', 'probado por mi', 'visitado', 'lo he probado', 'probado autor'],
     imprescindible: ['imprescindible', 'imprescindibles'],
@@ -379,7 +382,7 @@ var window = globalThis;
     if (!provByCodeMap) { provByCodeMap = {}; (TB.PROVINCES || []).forEach(function (p) { provByCodeMap[p.code] = p; }); }
     var prov = rec.provCode ? provByCodeMap[rec.provCode] : null, coll = COLLECTIONS[rec.coleccion] || COLLECTIONS.espana;
     return norm([rec.localidad, rec.zona, rec.provincia, prov ? prov.official + ' ' + (prov.alt || []).join(' ') : '', coll.label, coll.en,
-      (rec.categorias || []).join(' '), rec.recomendadoPor, rec.quePedir, rec.quePedirEn, rec.tipoCocina, aliasBusqueda(rec)].join(' '));
+      (rec.categorias || []).join(' '), rec.recomendadoPor, rec.quePedir, rec.quePedirEn, rec.platoFavorito, rec.especialidad, rec.tipoCocina, aliasBusqueda(rec)].join(' '));
   }
 
   // text: CSV o filas ya leídas (p. ej. de una hoja de Google): [[cabecera...], [fila...], ...]
@@ -431,6 +434,8 @@ var window = globalThis;
         notaEn: get(r, 'nota_en'),
         quePedir: get(r, 'que_pedir'),
         quePedirEn: get(r, 'que_pedir_en'),
+        platoFavorito: get(r, 'plato_favorito'),
+        especialidad: get(r, 'especialidad_casa'),
         probado: /^(si|s|x|yes|y|1|true|ok)$/.test(norm(get(r, 'probado'))),
         // Imprescindible: cualquier marca («sí», «x», «1»…) menos «no»
         imprescindible: (function (v) { return !!v && !/^(no|n|0|false)$/.test(v); })(norm(get(r, 'imprescindible'))),
@@ -648,9 +653,9 @@ var window = globalThis;
   function iso(d) { return d instanceof Date && !isNaN(d) ? d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) : (d || ''); }
   function dias(d) { return d instanceof Date && !isNaN(d) ? Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) : 0; }
   var FICHA = ['id', 'nombre', 'coleccion', 'provincia', 'provCode', 'localidad', 'zona', 'lat', 'lng', 'tipoCocina', 'direccion', 'categorias',
-    'precio', 'nota', 'recomendadoPor', 'urlMaps', 'web', 'fechaAlta', 'notaEn', 'quePedir', 'quePedirEn', 'probado', 'verificado', 'reserva', 'foto', 'pendiente', 'imprescindible', 'resena'];
+    'precio', 'nota', 'recomendadoPor', 'urlMaps', 'web', 'fechaAlta', 'notaEn', 'quePedir', 'quePedirEn', 'platoFavorito', 'especialidad', 'probado', 'verificado', 'reserva', 'foto', 'pendiente', 'imprescindible', 'resena'];
   var TARJETA = ['id', 'nombre', 'coleccion', 'provincia', 'provCode', 'localidad', 'zona', 'lat', 'lng', 'tipoCocina', 'categorias',
-    'precio', 'probado', 'fechaAlta', 'urlMaps', 'quePedir', 'pendiente', 'imprescindible'];
+    'precio', 'probado', 'fechaAlta', 'urlMaps', 'quePedir', 'platoFavorito', 'especialidad', 'pendiente', 'imprescindible'];
   function pick(r, keys) {
     var o = {};
     keys.forEach(function (k) {
@@ -1050,7 +1055,7 @@ var window = globalThis;
       localidad: o.localidad || '', zona: o.zona || '', lat: o.lat == null ? null : +o.lat, lng: o.lng == null ? null : +o.lng,
       tipoCocina: o.tipoCocina || '', direccion: o.direccion || '', categorias: o.categorias || [], precio: o.precio || 0,
       nota: o.nota || '', recomendadoPor: o.recomendadoPor || '', urlMaps: o.urlMaps || '', web: o.web || '',
-      fechaAlta: o.fechaAlta ? TB.parseDate(o.fechaAlta) : null, notaEn: o.notaEn || '', quePedir: o.quePedir || '', quePedirEn: o.quePedirEn || '',
+      fechaAlta: o.fechaAlta ? TB.parseDate(o.fechaAlta) : null, notaEn: o.notaEn || '', quePedir: o.quePedir || '', quePedirEn: o.quePedirEn || '', platoFavorito: o.platoFavorito || '', especialidad: o.especialidad || '',
       probado: !!o.probado, verificado: o.verificado ? TB.parseDate(o.verificado) : null, reserva: o.reserva || '', foto: o.foto || '',
       pendiente: !!o.pendiente, imprescindible: !!o.imprescindible, resena: resenaValida(o.resena)
     };

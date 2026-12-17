@@ -165,6 +165,9 @@
     nota: ['nota', 'note', 'comentario', 'resena', 'por que ir', 'nota lista maps'],
     nota_en: ['nota en', 'nota_en', 'note en', 'nota ingles', 'why go'],
     que_pedir: ['que pedir', 'que_pedir', 'plato estrella', 'plato', 'pedir', 'especialidad'],
+    // 17/12/2026: el plato favorito de Pablo (sitios en los que ha estado) y la especialidad de la casa (investigación, sin comprobar)
+    plato_favorito: ['plato favorito', 'plato_favorito', 'mi plato favorito', 'lo que mas me gusto'],
+    especialidad_casa: ['especialidad casa', 'especialidad_casa', 'especialidad de la casa'],
     que_pedir_en: ['que pedir en', 'que_pedir_en', 'what to order'],
     probado: ['probado', 'probado por mi', 'visitado', 'lo he probado', 'probado autor'],
     imprescindible: ['imprescindible', 'imprescindibles'],
@@ -351,7 +354,7 @@
     if (!provByCodeMap) { provByCodeMap = {}; (TB.PROVINCES || []).forEach(function (p) { provByCodeMap[p.code] = p; }); }
     var prov = rec.provCode ? provByCodeMap[rec.provCode] : null, coll = COLLECTIONS[rec.coleccion] || COLLECTIONS.espana;
     return norm([rec.localidad, rec.zona, rec.provincia, prov ? prov.official + ' ' + (prov.alt || []).join(' ') : '', coll.label, coll.en,
-      (rec.categorias || []).join(' '), rec.recomendadoPor, rec.quePedir, rec.quePedirEn, rec.tipoCocina, aliasBusqueda(rec)].join(' '));
+      (rec.categorias || []).join(' '), rec.recomendadoPor, rec.quePedir, rec.quePedirEn, rec.platoFavorito, rec.especialidad, rec.tipoCocina, aliasBusqueda(rec)].join(' '));
   }
 
   // text: CSV o filas ya leídas (p. ej. de una hoja de Google): [[cabecera...], [fila...], ...]
@@ -403,6 +406,8 @@
         notaEn: get(r, 'nota_en'),
         quePedir: get(r, 'que_pedir'),
         quePedirEn: get(r, 'que_pedir_en'),
+        platoFavorito: get(r, 'plato_favorito'),
+        especialidad: get(r, 'especialidad_casa'),
         probado: /^(si|s|x|yes|y|1|true|ok)$/.test(norm(get(r, 'probado'))),
         // Imprescindible: cualquier marca («sí», «x», «1»…) menos «no»
         imprescindible: (function (v) { return !!v && !/^(no|n|0|false)$/.test(v); })(norm(get(r, 'imprescindible'))),
