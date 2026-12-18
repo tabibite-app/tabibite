@@ -348,15 +348,14 @@
   }
   // Filtros del panel que están puestos: cocinas, precios, guía, probados y nuevos
   function nFiltrosPanel() { return S.cats.length + S.prices.length + (S.guia ? 1 : 0) + (S.onlyTried ? 1 : 0) + (S.onlyNew ? 1 : 0); }
-  /* Barra de filtros (18/12/2026): cinco botones en vez de veinte.
-     Filtros (panel con todo) · dónde (provincia o lista especial) · Imprescindibles · Cocina ▾ · Precio ▾.
+  /* Barra de filtros (18/12/2026): seis botones en vez de veinte.
+     Filtros (panel con todo) · provincia · Imprescindibles · Listas especiales · Cocina ▾ · Precio ▾.
      Las islas y «Zona del mapa» salen solo cuando tocan. */
   function renderChips() {
     var h = [], nf = nFiltrosPanel();
     h.push('<button class="chip filtros' + (nf ? ' on' : '') + '" data-chip="filtros" aria-haspopup="dialog"' + (nf ? ' aria-label="' + esc(t('filtros.aria', { n: nf })) + '"' : '') + '>' +
       '<svg aria-hidden="true"><use href="#i-filtros"/></svg>' + esc(t('chip.filtros')) + (nf ? '<span class="chip-n" aria-hidden="true">' + nf + '</span>' : '') + '</button>');
     if (S.prov) h.push(chip(pn(provByCode(S.prov)), 'data-chip="prov"', true, 'prov', 'i-x'));
-    else if (S.coll) h.push(chip(collLabel(S.coll, true), 'data-chip="prov"', true, 'prem', 'i-x'));
     else h.push(chip(t('chip.spain'), 'data-chip="prov"', false, 'prov', 'i-down'));
     var islas = S.prov && S.islaN ? islasDe(S.prov).filter(function (i) { return S.islaN[i.k]; }) : [];
     if (islas.length > 1) {
@@ -364,6 +363,9 @@
     }
     // Imprescindibles siempre a la vista: es el sello de la guía
     if (hasImp) h.push(chip(t('chip.imp'), 'data-chip="imp"', S.onlyImp, 'imp', 'i-logo', t('chip.impTitle')));
+    // Listas especiales (carretera, Portugal, Italia): botón propio, no van con las provincias (Pablo, 18/12)
+    if (S.coll) h.push(chip(collLabel(S.coll, true), 'data-chip="lists"', true, 'prem', 'i-x'));
+    else if (hasColls.length) h.push(chip(t('chip.lists'), 'data-chip="lists"', false, 'prem', 'i-star'));
     var nc = S.cats.length;
     if (topCats.length || nc) h.push(chipMenu(nc === 1 ? TB.tCat(S.cats[0]) : nc ? t('chip.cocina') + ' · ' + nc : t('chip.cocina'), 'data-chip="cocina"', nc > 0));
     var ps = S.prices.slice().sort();
@@ -390,9 +392,9 @@
     if (k === 'all') { resetFilters(); fitAll(); }
     else if (k === 'prov') {
       if (S.prov) { S.prov = ''; S.isla = ''; setHash(''); fitAll(); }
-      else if (S.coll) { S.coll = ''; setHash(''); fitAll(); }
       else return openProvModal();
     }
+    else if (k === 'lists') { if (S.coll) { S.coll = ''; setHash(''); fitAll(); } else return openListsModal(); }
     else if (k === 'isla') {
       S.isla = S.isla === v ? '' : v; setHash(currentScopeHash()); hideWelcome();
       return applyFilters().then(function () {
@@ -1108,24 +1110,13 @@
   }
   function openProvModal() {
     var c = counts();
-    renderProvColls();
+    $('#provColls').hidden = true;
     renderProvGrid('');
     $('#provFilter').value = '';
     openModal('#provModal');
     if (isDesktop()) $('#provFilter').focus();
   }
-  // Listas especiales (Portugal, Italia, carretera) arriba del selector: son un «dónde», como una provincia
-  function renderProvColls() {
-    var c = counts(), pronto = (S.summary && S.summary.pronto) || [];
-    var ks = SPECIAL.filter(function (k) { return c.coll[k] || pronto.indexOf(k) >= 0; });
-    $('#provColls').innerHTML = ks.map(function (k) {
-      if (!c.coll[k]) return '<div class="coll-btn prem pronto" aria-disabled="true"><span class="coll-name"><svg><use href="#' + FLAG[k] + '"/></svg>' + esc(collLabel(k)) + '</span><small>' + esc(t('pronto')) + '</small></div>';
-      return '<button class="coll-btn prem" data-coll="' + k + '"><span class="coll-name"><svg><use href="#' + FLAG[k] + '"/></svg>' + esc(collLabel(k)) + '</span><small>' + esc(nSites(c.coll[k] || 0)) + '</small></button>';
-    }).join('');
-    $('#provColls').hidden = $('#provListasT').hidden = !ks.length;
-  }
   function renderProvGrid(filter) {
-    if ($('#provColls').innerHTML) $('#provColls').hidden = $('#provListasT').hidden = !!TB.norm(filter);
     var c = counts(), f = TB.norm(filter);
     $('#provGrid').innerHTML = TB.PROVINCES.filter(function (p) {
       return !f || TB.norm(p.name + ' ' + p.official + ' ' + p.alt.join(' ') + ' ' + p.cities.join(' ')).indexOf(f) >= 0;

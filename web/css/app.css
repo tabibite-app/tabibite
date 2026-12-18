@@ -511,7 +511,6 @@ button.tag.lista{cursor:pointer;font-family:inherit;line-height:inherit}
 .filtros-pie{position:sticky;bottom:calc(-20px - env(safe-area-inset-bottom));z-index:3;display:flex;align-items:center;gap:14px;margin:18px -20px calc(-20px - env(safe-area-inset-bottom));padding:12px 20px calc(16px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}
 .filtros-pie .link{font-weight:700;white-space:nowrap}
 .filtros-pie .btn-primary{flex:1;min-height:46px;font-size:15px;box-shadow:none}
-.prov-sec{margin:14px 0 0}
 .btn-guard{display:none}
 /* En el ordenador caben los 5 botones en dos líneas: sin carrusel ni flechas */
 @media (min-width:900px){.controls .chips{flex-wrap:wrap;gap:6px;overflow:visible;-webkit-mask-image:none;mask-image:none;cursor:auto}.controls .chips .chip{padding:0 12px}.controls .chips-arrow{display:none!important}}
