@@ -15,9 +15,9 @@
 // Listas que no salen nunca, ni en la beta. Déjalo vacío: desde el lanzamiento (25/12) es el servidor el que quita
 // los pendientes y deja Portugal e Italia como «Muy pronto», sin tocar la hoja.
 var OCULTAS = [];
-// Sitios con estado «Pendiente…» (de tu lista Quiero ir). Déjalo en true: en la beta salen con la etiqueta «Pendiente»
-// y desde el lanzamiento el servidor no los enseña (solo dice cuántos hay en cada provincia, para TabiBite Plus).
-var PENDIENTES = true;
+// Sitios con estado «Pendiente…» (de tu lista Quiero ir). false = no salen en la web (decidido el 18/12/2026: solo los confirmados).
+// true = salen con la etiqueta «Pendiente». Desde el lanzamiento el servidor no los enseña de todas formas.
+var PENDIENTES = false;
 // Días que un sitio sale como "Nuevo"
 var DIAS_NUEVO = 45;
 // Minutos que se guarda la lista preparada (cualquier cambio en la hoja la renueva antes)
