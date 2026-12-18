@@ -648,7 +648,7 @@ var window = globalThis;
         var n = (r.pendiente ? 0 : 2) + (pueblo && TB.norm(r.localidad) === pueblo ? 1 : 0) - (r.resena ? 4 : 0);
         if (n > nota) { nota = n; mejor = r; }
       });
-      if (mejor.resena) return;   // ese sitio ya tiene su reseña (la primera marcada)
+      if (!mejor || mejor.resena) return;   // ese sitio ya tiene su reseña (gana la primera marcada; las repetidas no rompen nada)
       mejor.resena = { t: x.t, u: x.u, f: x.f };
       mejor.probado = true; puestas++;
     });
