@@ -341,62 +341,58 @@
     return '<button class="chip' + (on ? ' on' : '') + (cls ? ' ' + cls : '') + '" ' + attrs + ' aria-pressed="' + !!on + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' +
       (icon ? '<svg><use href="#' + icon + '"/></svg>' : '') + esc(label) + '</button>';
   }
+  // Botón que abre un menú: la flecha va detrás del texto
+  function chipMenu(label, attrs, on, title) {
+    return '<button class="chip menu' + (on ? ' on' : '') + '" ' + attrs + ' aria-haspopup="dialog" aria-pressed="' + !!on + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' +
+      esc(label) + '<svg class="chev" aria-hidden="true"><use href="#i-down"/></svg></button>';
+  }
+  // Filtros del panel que están puestos: cocinas, precios, guía, probados y nuevos
+  function nFiltrosPanel() { return S.cats.length + S.prices.length + (S.guia ? 1 : 0) + (S.onlyTried ? 1 : 0) + (S.onlyNew ? 1 : 0); }
+  /* Barra de filtros (18/12/2026): cinco botones en vez de veinte.
+     Filtros (panel con todo) · dónde (provincia o lista especial) · Imprescindibles · Cocina ▾ · Precio ▾.
+     Las islas y «Zona del mapa» salen solo cuando tocan. */
   function renderChips() {
-    var h = [];
-    var anyFilter = S.q || S.prov || S.coll || S.cats.length || S.prices.length || S.onlyNew || S.onlyTried || S.onlyImp || S.guia || S.bbox || (S.onlyFavs && isDesktop());
-    h.push(chip(t('chip.all'), 'data-chip="all"', !anyFilter));
+    var h = [], nf = nFiltrosPanel();
+    h.push('<button class="chip filtros' + (nf ? ' on' : '') + '" data-chip="filtros" aria-haspopup="dialog"' + (nf ? ' aria-label="' + esc(t('filtros.aria', { n: nf })) + '"' : '') + '>' +
+      '<svg aria-hidden="true"><use href="#i-filtros"/></svg>' + esc(t('chip.filtros')) + (nf ? '<span class="chip-n" aria-hidden="true">' + nf + '</span>' : '') + '</button>');
     if (S.prov) h.push(chip(pn(provByCode(S.prov)), 'data-chip="prov"', true, 'prov', 'i-x'));
+    else if (S.coll) h.push(chip(collLabel(S.coll, true), 'data-chip="prov"', true, 'prem', 'i-x'));
     else h.push(chip(t('chip.spain'), 'data-chip="prov"', false, 'prov', 'i-down'));
     var islas = S.prov && S.islaN ? islasDe(S.prov).filter(function (i) { return S.islaN[i.k]; }) : [];
     if (islas.length > 1) {
       islas.forEach(function (i) { var on = S.isla === i.k; h.push(chip(i.name, 'data-chip="isla" data-v="' + i.k + '"', on, 'isla', on ? 'i-x' : '', t('chip.islaTitle', { n: TB.fmtInt(S.islaN[i.k]) }))); });
-      h.push('<span class="chip-sep" aria-hidden="true"></span>');
     }
-    // «Guías» puesto: justo después de la provincia, con su ✕, para que se vea que está filtrando (también en el móvil).
-    // Sin poner, va al final del carrusel, después de los precios.
-    if (S.guia) h.push(chip(t('guias.' + S.guia), 'data-chip="guias"', true, 'guia', 'i-x', t('guias.quitar')));
-    // Imprescindibles justo después de la provincia: es lo primero que se ve del carrusel, también en el móvil
+    // Imprescindibles siempre a la vista: es el sello de la guía
     if (hasImp) h.push(chip(t('chip.imp'), 'data-chip="imp"', S.onlyImp, 'imp', 'i-logo', t('chip.impTitle')));
-    if (S.coll) h.push(chip(collLabel(S.coll, true), 'data-chip="lists"', true, 'prem', 'i-x'));
-    else if (hasColls.length) h.push(chip(t('chip.lists'), 'data-chip="lists"', false, 'prem', 'i-star'));
-    if (isDesktop()) h.push(chip(t('chip.favs'), 'data-chip="favs"', S.onlyFavs, '', S.onlyFavs ? 'i-heart-f' : 'i-heart'));
-    if (hasTried) h.push(chip(t('chip.tried'), 'data-chip="tried"', S.onlyTried, '', 'i-check', t('chip.triedTitle')));
-    if (hasNew) h.push(chip(t('chip.new'), 'data-chip="new"', S.onlyNew));
+    var nc = S.cats.length;
+    if (topCats.length || nc) h.push(chipMenu(nc === 1 ? TB.tCat(S.cats[0]) : nc ? t('chip.cocina') + ' · ' + nc : t('chip.cocina'), 'data-chip="cocina"', nc > 0));
+    var ps = S.prices.slice().sort();
+    if (hasPrices.length || ps.length) h.push(chipMenu(ps.length ? ps.map(priceTxt).join(' · ') : t('chip.precio'), 'data-chip="precio"', ps.length > 0, t('priceTitle')));
     if (S.bbox) h.push(chip(t('chip.bbox'), 'data-chip="bbox"', true, '', 'i-x'));
-    if (topCats.length) {
-      h.push('<span class="chip-sep" aria-hidden="true"></span>');
-      scopeCats().forEach(function (c) { h.push(chip(TB.tCat(c), 'data-chip="cat" data-v="' + esc(c) + '"', S.cats.indexOf(c) >= 0)); });
-    }
-    if (hasPrices.length) {
-      h.push('<span class="chip-sep" aria-hidden="true"></span>');
-      hasPrices.forEach(function (n) {
-        var on = S.prices.indexOf(n) >= 0;
-        h.push('<button class="chip' + (on ? ' on' : '') + '" data-chip="price" data-v="' + n + '" title="' + esc(C.rangosPrecio ? t('price.r' + n) + '. ' + t('priceDef') : t('priceTitle')) + '" aria-pressed="' + on + '">' +
-          priceTxt(n) + (n === 1 ? ' <span class="chip-soft">' + esc(t('noDrinks')) + '</span>' : '') + '</button>');
-      });
-    }
-    if (hasGuias && !S.guia) {
-      h.push('<span class="chip-sep" aria-hidden="true"></span>');
-      h.push(chip(t('chip.guias'), 'data-chip="guias"', false, 'guia', '', t('chip.guiasTitle')));
-    }
     $('#chips').innerHTML = h.join('');
-    // Leyenda del precio: al elegir uno o varios €, una línea debajo dice cuánto es (en el móvil no hay «title»)
-    var ph = $('#priceHint');
-    if (ph) {
-      var sel = C.rangosPrecio ? S.prices.slice().sort() : [];
-      ph.hidden = !sel.length;
-      if (sel.length) ph.innerHTML = sel.map(function (n) { return '<b>' + priceTxt(n) + '</b> ' + esc(minPrimera(t('price.r' + n))); }).join(' · ') +
-        ' ' + esc(t('perPerson')) + ', ' + esc(t('noDrinks')) + '. <span>' + esc(capPrimera(t('priceDef').replace(/^[^:]*:\s*/, '').replace(/\.\s.*$/, '.'))) + '</span>';
-    }
+    var ph = $('#priceHint'); if (ph) ph.hidden = true;   // los rangos de precio van ahora en el panel
+    guardTop();
     var onIsla = $('#chips .chip.isla.on');
     if (onIsla) { var cc = $('#chips'), r1 = onIsla.getBoundingClientRect(), r0 = cc.getBoundingClientRect(); cc.scrollLeft += (r1.left + r1.width / 2) - (r0.left + r0.width / 2); }
     chipsEdges();
   }
+  // «Guardados» en el ordenador: botón de arriba (en el móvil es la pestaña de abajo)
+  function guardTop() {
+    var b = $('#btnGuardTop'); if (!b) return;
+    var on = !!(S.onlyFavs && isDesktop());
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    b.querySelector('use').setAttribute('href', on ? '#i-heart-f' : '#i-heart');
+  }
   function onChip(e) {
     var b = e.target.closest('[data-chip]'); if (!b) return;
     var k = b.dataset.chip, v = b.dataset.v;
+    if (k === 'filtros' || k === 'cocina' || k === 'precio') return openFiltros(k === 'filtros' ? 'todo' : k);
     if (k === 'all') { resetFilters(); fitAll(); }
-    else if (k === 'prov') { if (S.prov) { S.prov = ''; S.isla = ''; setHash(''); fitAll(); } else return openProvModal(); }
+    else if (k === 'prov') {
+      if (S.prov) { S.prov = ''; S.isla = ''; setHash(''); fitAll(); }
+      else if (S.coll) { S.coll = ''; setHash(''); fitAll(); }
+      else return openProvModal();
+    }
     else if (k === 'isla') {
       S.isla = S.isla === v ? '' : v; setHash(currentScopeHash()); hideWelcome();
       return applyFilters().then(function () {
@@ -404,15 +400,8 @@
         TB.Map.fitBbox(boundsOfResults(0, i ? i.bbox : null) || (i ? i.bbox : p.bbox));
       });
     }
-    else if (k === 'lists') { if (S.coll) { S.coll = ''; setHash(''); fitAll(); } else return openListsModal(); }
-    else if (k === 'guias') { if (S.guia) S.guia = ''; else return openGuiasModal(); }
-    else if (k === 'favs') S.onlyFavs = !S.onlyFavs;
-    else if (k === 'tried') S.onlyTried = !S.onlyTried;
     else if (k === 'imp') S.onlyImp = !S.onlyImp;
-    else if (k === 'new') { S.onlyNew = !S.onlyNew; if (S.onlyNew) S.sort = 'new'; }
     else if (k === 'bbox') S.bbox = null;
-    else if (k === 'cat') toggleIn(S.cats, v);
-    else if (k === 'price') toggleIn(S.prices, +v);
     hideWelcome();
     $('#sort').value = S.sort;
     applyFilters();
@@ -1038,34 +1027,105 @@
     }).join('');
     openModal('#listsModal');
   }
-  /* ---------- Filtro «Guías»: estrella Michelin, Bib Gourmand o Sol Repsol (uno cada vez) ---------- */
-  var GUIAS = ['michelin', 'bib', 'soles'];
-  function openGuiasModal() {
-    var sum = S.summary || {}, g = (S.prov ? ((sum.provs || {})[S.prov] || {}).guias : sum.guias) || {};
-    var conNum = !S.coll;   // en una lista especial no hay recuento: se dice solo si hay o no al elegir
-    var ic = { michelin: IC_ESTRELLA, bib: '', soles: IC_SOL }, gu = C.guias || {};
-    $('#guiasSub').textContent = gu.michelin ? t('guias.sub', { m: gu.michelin, r: gu.repsol }) : '';
-    $('#guiasGrid').innerHTML = GUIAS.map(function (k) {
-      var n = g[k] || 0, nombre = '<span class="coll-name">' + (ic[k] ? '<span class="premio-ic">' + ic[k] + '</span>' : '') + esc(t('guias.' + k)) + '</span>';
-      if (conNum && !n) return '<div class="coll-btn guia-opt pronto" aria-disabled="true">' + nombre + '<small>' + esc(t(S.prov ? 'guias.ningunoProv' : 'guias.ninguno')) + '</small></div>';
-      return '<button class="coll-btn guia-opt" data-guia="' + k + '">' + nombre + '<small>' + esc(conNum ? nSites(n) + (S.prov ? ' ' + t('guias.enProv', { x: pn(provByCode(S.prov)) }) : '') : t('guias.' + k + 'D')) + '</small></button>';
-    }).join('');
-    openModal('#guiasModal');
+  /* ---------- Panel «Filtros»: cocina, precio, guías y «mostrar solo» ----------
+     «Cocina ▾» y «Precio ▾» abren el mismo panel con solo su parte. Cada toque filtra en el acto; «Ver …» cierra. */
+  var GUIAS = ['michelin', 'bib', 'soles'], filtrosParte = 'todo', filtrosTodas = false, MAX_COCINAS = 8;
+  function openFiltros(parte) {
+    filtrosParte = parte || 'todo'; filtrosTodas = filtrosParte === 'cocina';
+    renderFiltros(); openModal('#filtrosModal');
+    $('#filtrosModal .modal-card').scrollTop = 0;
   }
-  function selectGuia(k) {
-    if (GUIAS.indexOf(k) < 0) return;
-    S.guia = k; closeModals(); hideWelcome();
-    applyFilters();
+  function opcionF(label, attrs, on, n, off) {
+    return '<button class="chip' + (on ? ' on' : '') + (off ? ' off' : '') + '" ' + attrs + ' aria-pressed="' + !!on + '"' + (off ? ' aria-disabled="true"' : '') + '>' +
+      label + (n != null ? '<small>' + TB.fmtInt(n) + '</small>' : '') + '</button>';
+  }
+  function renderFiltros() {
+    var p = filtrosParte, h = [], sum = S.summary || {}, conNum = !S.coll;
+    var ambito = S.prov ? ((sum.provs || {})[S.prov] || {}) : sum;
+    $('#filtrosTitle').textContent = t(p === 'cocina' ? 'filtros.cocina' : p === 'precio' ? 'chip.precio' : 'filtros.titulo');
+    if (p === 'todo' || p === 'cocina') {
+      var cuenta = ambito.cats || {};
+      var lista = Object.keys(cuenta).filter(function (c) { return cuenta[c] > 0; }).sort(function (a, b) { return cuenta[b] - cuenta[a]; });
+      S.cats.forEach(function (c) { if (lista.indexOf(c) < 0) lista.push(c); });
+      var ver = filtrosTodas || lista.length <= MAX_COCINAS + 2 ? lista : lista.slice(0, MAX_COCINAS);
+      S.cats.forEach(function (c) { if (ver.indexOf(c) < 0) ver.push(c); });
+      if (p === 'todo') h.push('<h3 class="f-sec">' + esc(t('filtros.cocina')) + '</h3>');
+      h.push('<div class="f-opts">' + ver.map(function (c) {
+        return opcionF(esc(TB.tCat(c)), 'data-f="cat" data-v="' + esc(c) + '"', S.cats.indexOf(c) >= 0, conNum ? (cuenta[c] || 0) : null);
+      }).join('') + (ver.length < lista.length ? '<button class="link f-mas" type="button" data-f="todas">' + esc(t('filtros.todas', { n: lista.length })) + '</button>' : '') + '</div>');
+    }
+    if ((p === 'todo' || p === 'precio') && (hasPrices.length || S.prices.length)) {
+      h.push('<h3 class="f-sec">' + esc(t(C.rangosPrecio ? 'filtros.precio' : 'priceTitle')) + '</h3>');
+      h.push('<div class="f-opts">' + [1, 2, 3, 4].filter(function (n) { return hasPrices.indexOf(n) >= 0 || S.prices.indexOf(n) >= 0; }).map(function (n) {
+        return opcionF('<b>' + priceTxt(n) + '</b>' + (C.rangosPrecio ? ' <span class="chip-soft">' + esc(minPrimera(t('price.r' + n))) + '</span>' : ''), 'data-f="price" data-v="' + n + '"', S.prices.indexOf(n) >= 0);
+      }).join('') + '</div>');
+      if (C.rangosPrecio) h.push('<p class="f-nota">' + esc(capPrimera(t('priceDef').replace(/^[^:]*:\s*/, ''))) + '</p>');
+    }
+    if (p === 'todo') {
+      if (hasGuias || S.guia) {
+        var g = ambito.guias || {}, gu = C.guias || {}, ic = { michelin: IC_ESTRELLA, bib: '', soles: IC_SOL };
+        h.push('<h3 class="f-sec">' + esc(t('filtros.guias')) + '</h3><div class="f-opts f-guias">' + GUIAS.map(function (k) {
+          var n = g[k] || 0, off = conNum && !n && S.guia !== k;
+          return opcionF((ic[k] ? '<span class="premio-ic">' + ic[k] + '</span>' : '') + esc(t('guias.' + k)), 'data-f="guia" data-v="' + k + '"', S.guia === k, conNum ? n : null, off);
+        }).join('') + '</div>' + (gu.michelin ? '<p class="f-nota">' + esc(t('guias.sub', { m: gu.michelin, r: gu.repsol })) + '</p>' : ''));
+      }
+      var solo = [];
+      if (hasTried || S.onlyTried) solo.push(opcionF('<svg aria-hidden="true"><use href="#i-check"/></svg>' + esc(t('chip.tried')), 'data-f="tried"', S.onlyTried));
+      if (hasNew || S.onlyNew) solo.push(opcionF(esc(t('chip.new')), 'data-f="new"', S.onlyNew));
+      if (solo.length) h.push('<h3 class="f-sec">' + esc(t('filtros.solo')) + '</h3><div class="f-opts">' + solo.join('') + '</div>');
+    }
+    $('#filtrosBody').innerHTML = h.join('');
+    var n = S.scope === 'buscar' ? S.total + (S.cercaN || 0) : S.results.length;
+    $('#filtrosVer').textContent = t('filtros.ver', { x: nSites(n) });
+    $('#filtrosBorrar').hidden = !(p === 'todo' ? nFiltrosPanel() : p === 'cocina' ? S.cats.length : S.prices.length);
+  }
+  function onFiltro(e) {
+    var b = e.target.closest('[data-f]'); if (!b || b.getAttribute('aria-disabled') === 'true') return;
+    var k = b.dataset.f, v = b.dataset.v;
+    if (k === 'todas') { filtrosTodas = true; return renderFiltros(); }
+    if (k === 'cat') toggleIn(S.cats, v);
+    else if (k === 'price') toggleIn(S.prices, +v);
+    else if (k === 'guia') S.guia = S.guia === v ? '' : v;
+    else if (k === 'tried') S.onlyTried = !S.onlyTried;
+    else if (k === 'new') { S.onlyNew = !S.onlyNew; if (S.onlyNew) S.sort = 'new'; }
+    else return;
+    filtrar();
+  }
+  function borrarFiltros() {
+    var p = filtrosParte;
+    if (p !== 'precio') S.cats = [];
+    if (p !== 'cocina') S.prices = [];
+    if (p === 'todo') { S.guia = ''; S.onlyTried = false; S.onlyNew = false; if (S.sort === 'new') S.sort = S.user ? 'near' : 'rel'; }
+    filtrar();
+  }
+  // Aplica lo elegido en el panel: el botón cambia en el acto y el número de sitios llega con los resultados
+  function filtrar() {
+    hideWelcome();
+    $('#sort').value = S.sort;
+    renderFiltros();
+    var r = applyFilters();
+    if (r && r.then) r.then(function () { if (!$('#filtrosModal').hidden) renderFiltros(); });
   }
   function openProvModal() {
     var c = counts();
-    $('#provColls').hidden = true;
+    renderProvColls();
     renderProvGrid('');
     $('#provFilter').value = '';
     openModal('#provModal');
     if (isDesktop()) $('#provFilter').focus();
   }
+  // Listas especiales (Portugal, Italia, carretera) arriba del selector: son un «dónde», como una provincia
+  function renderProvColls() {
+    var c = counts(), pronto = (S.summary && S.summary.pronto) || [];
+    var ks = SPECIAL.filter(function (k) { return c.coll[k] || pronto.indexOf(k) >= 0; });
+    $('#provColls').innerHTML = ks.map(function (k) {
+      if (!c.coll[k]) return '<div class="coll-btn prem pronto" aria-disabled="true"><span class="coll-name"><svg><use href="#' + FLAG[k] + '"/></svg>' + esc(collLabel(k)) + '</span><small>' + esc(t('pronto')) + '</small></div>';
+      return '<button class="coll-btn prem" data-coll="' + k + '"><span class="coll-name"><svg><use href="#' + FLAG[k] + '"/></svg>' + esc(collLabel(k)) + '</span><small>' + esc(nSites(c.coll[k] || 0)) + '</small></button>';
+    }).join('');
+    $('#provColls').hidden = $('#provListasT').hidden = !ks.length;
+  }
   function renderProvGrid(filter) {
+    if ($('#provColls').innerHTML) $('#provColls').hidden = $('#provListasT').hidden = !!TB.norm(filter);
     var c = counts(), f = TB.norm(filter);
     $('#provGrid').innerHTML = TB.PROVINCES.filter(function (p) {
       return !f || TB.norm(p.name + ' ' + p.official + ' ' + p.alt.join(' ') + ' ' + p.cities.join(' ')).indexOf(f) >= 0;
@@ -1561,7 +1621,10 @@
     $('#provGrid').addEventListener('click', function (e) { var b = e.target.closest('[data-prov]'); if (b) selectProv(b.dataset.prov); });
     $('#provColls').addEventListener('click', function (e) { var b = e.target.closest('[data-coll]'); if (b) selectColl(b.dataset.coll); });
     $('#listsGrid').addEventListener('click', function (e) { var b = e.target.closest('[data-coll]'); if (b) selectColl(b.dataset.coll); });
-    $('#guiasGrid').addEventListener('click', function (e) { var b = e.target.closest('[data-guia]'); if (b) selectGuia(b.dataset.guia); });
+    $('#filtrosBody').addEventListener('click', onFiltro);
+    $('#filtrosBorrar').addEventListener('click', borrarFiltros);
+    $('#filtrosVer').addEventListener('click', closeModals);
+    $('#btnGuardTop').addEventListener('click', function () { S.onlyFavs = !S.onlyFavs; hideWelcome(); applyFilters(); });
     $('#provFilter').addEventListener('input', function (e) { renderProvGrid(e.target.value); });
     document.querySelectorAll('.modal').forEach(function (m) {
       m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('[data-close]')) m.hidden = true; });

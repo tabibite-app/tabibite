@@ -54,7 +54,7 @@
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.3" fill="currentColor"/></symbol>
   <symbol id="i-beer" viewBox="0 0 24 24"><path d="M5 8h10v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM15 10h2.5a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 8a2.5 2.5 0 0 1 2.3-3.4 3 3 0 0 1 5.4 0A2.5 2.5 0 0 1 15 8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 12v5M11.5 12v5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-filtros" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="15" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="2"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4h11l-1.5 4L16 12H5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
   <symbol id="i-install" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v7M9 11.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
@@ -80,6 +80,7 @@
       <span class="brand-name" id="brandName"><span class="brand-a">Tabi</span>Bite</span><span class="beta" id="betaBadge">beta</span>
     </button>
     <div class="top-actions">
+      <button class="btn-guard" id="btnGuardTop" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-heart"/></svg><span data-i18n="chip.favs">Guardados</span></button>
       <button class="btn-sug" id="btnSugerirTop" type="button" data-i18n-aria="suggest" data-i18n-title="suggest"><svg aria-hidden="true"><use href="#i-plus"/></svg><span class="lbl-largo" data-i18n="suggest">Sugerir un sitio</span><span class="lbl-corto" data-i18n="suggestShort">Sugerir</span></button>
       <button class="icon-btn btn-info" id="btnInfo" type="button" data-i18n-aria="about.title" data-i18n-title="about.title"><svg><use href="#i-info"/></svg></button>
       <div class="lang-switch" id="langSwitch" role="group" data-i18n-aria="lang.group">
@@ -214,7 +215,8 @@
       <button class="icon-btn" data-close data-i18n-aria="close"><svg><use href="#i-x"/></svg></button>
     </div>
     <input class="modal-filter" id="provFilter" type="search" data-i18n-ph="provFilter" data-i18n-aria="provFilter" autocomplete="off">
-    <div class="prov-colls" id="provColls"></div>
+    <h3 class="f-sec prov-sec" id="provListasT" data-i18n="listsTitle" hidden></h3>
+    <div class="prov-colls" id="provColls" hidden></div>
     <div class="prov-grid" id="provGrid"></div>
   </div>
 </div>
@@ -230,14 +232,18 @@
   </div>
 </div>
 
-<!-- Filtro «Guías»: estrella Michelin, Bib Gourmand o Sol Repsol -->
-<div class="modal" id="guiasModal" role="dialog" aria-modal="true" aria-labelledby="guiasTitle" hidden>
-  <div class="modal-card">
+<!-- Panel de filtros: cocina, precio, guías y «mostrar solo» (también lo abren «Cocina» y «Precio» con solo su parte) -->
+<div class="modal" id="filtrosModal" role="dialog" aria-modal="true" aria-labelledby="filtrosTitle" hidden>
+  <div class="modal-card filtros-card">
     <div class="modal-head">
-      <div><h2 id="guiasTitle" data-i18n="guias.titulo"></h2><p class="modal-sub" id="guiasSub"></p></div>
+      <h2 id="filtrosTitle"></h2>
       <button class="icon-btn" data-close data-i18n-aria="close"><svg><use href="#i-x"/></svg></button>
     </div>
-    <div class="prov-colls lists-grid" id="guiasGrid"></div>
+    <div id="filtrosBody"></div>
+    <div class="filtros-pie">
+      <button class="link" id="filtrosBorrar" type="button" data-i18n="filtros.borrar" hidden></button>
+      <button class="btn-primary" id="filtrosVer" type="button"></button>
+    </div>
   </div>
 </div>
 

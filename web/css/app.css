@@ -492,8 +492,27 @@ button.tag.lista{cursor:pointer;font-family:inherit;line-height:inherit}
 .btn-info{width:36px;height:36px;border:1px solid var(--line);border-radius:50%;background:#fff;color:var(--ink-2)}.btn-info svg{width:18px;height:18px}
 @media (max-width:460px){.btn-sug .lbl-corto,.btn-sug .lbl-largo{display:none}.btn-sug{width:38px;padding:0;justify-content:center}.btn-sug svg{width:18px;height:18px}.btn-ghost span{display:none}.btn-ghost{padding:0 10px}.brand-name{font-size:18px}.top-actions{gap:5px}.brand{flex-shrink:0}.brand-name{white-space:nowrap}}
 @media (max-width:400px){.brand{gap:6px}.brand-name{font-size:17px}.top-actions{gap:4px}.lang-switch{padding:2px}}
-/* Filtro «Guías» (18/12/2026): los colores de la etiqueta de distinciones, iconos propios */
-.chip.guia{background:#fffaf0;border-color:#efdcb4;color:var(--ink)}.chip.guia.on{background:#8a5a12;border-color:#8a5a12;color:#fff}
-.coll-btn.guia-opt{background:#fffaf0;border-color:#efdcb4;color:var(--ink)}
-.coll-btn.guia-opt .coll-name{display:inline-flex;align-items:center;gap:6px}
-.coll-btn.guia-opt .premio-ic svg{width:15px;height:15px;fill:#b7791f;stroke:#b7791f}
+/* Barra de filtros de 5 botones y panel «Filtros» (18/12/2026) */
+.chip .chev{width:14px;height:14px;margin:0 -4px 0 -2px;opacity:.75}
+.chip.filtros svg{width:17px;height:17px}
+.chip-n{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#fff;color:var(--blue);font-size:12px;font-weight:800}
+.f-sec{margin:16px 0 8px;font-size:13.5px;font-weight:800;color:var(--ink)}
+.f-sec:first-child{margin-top:4px}
+.f-opts{display:flex;flex-wrap:wrap;gap:8px}
+.f-opts .chip{box-shadow:none;height:38px}
+.f-opts .chip small{font-weight:500;color:var(--ink-3);font-size:12px}
+.f-opts .chip.on small,.f-opts .chip.on .chip-soft{color:#dbe6fe}
+.f-opts .chip.off{opacity:.45;cursor:default}
+.f-opts .chip .premio-ic svg{width:14px;height:14px;fill:#b7791f;stroke:#b7791f}
+.f-opts .chip.on .premio-ic svg{fill:#fde68a;stroke:#fde68a}
+.f-mas{font-size:13.5px;font-weight:700;padding:0 6px;height:38px}
+.f-nota{margin:8px 0 0;font-size:12.5px;line-height:1.45;color:var(--ink-3)}
+.modal-card.filtros-card{max-width:520px}
+.filtros-pie{position:sticky;bottom:calc(-20px - env(safe-area-inset-bottom));z-index:3;display:flex;align-items:center;gap:14px;margin:18px -20px calc(-20px - env(safe-area-inset-bottom));padding:12px 20px calc(16px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}
+.filtros-pie .link{font-weight:700;white-space:nowrap}
+.filtros-pie .btn-primary{flex:1;min-height:46px;font-size:15px;box-shadow:none}
+.prov-sec{margin:14px 0 0}
+.btn-guard{display:none}
+/* En el ordenador caben los 5 botones en dos líneas: sin carrusel ni flechas */
+@media (min-width:900px){.controls .chips{flex-wrap:wrap;gap:6px;overflow:visible;-webkit-mask-image:none;mask-image:none;cursor:auto}.controls .chips .chip{padding:0 12px}.controls .chips-arrow{display:none!important}}
+@media (min-width:900px){.btn-guard{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);font:700 13.5px/1 var(--font);cursor:pointer;white-space:nowrap}.btn-guard:hover{background:var(--bg)}.btn-guard svg{width:16px;height:16px}.btn-guard.on{background:var(--blue);border-color:var(--blue);color:#fff}}
