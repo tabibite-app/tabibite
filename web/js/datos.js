@@ -138,9 +138,11 @@
   function iso(d) { return d instanceof Date && !isNaN(d) ? d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) : (d || ''); }
   function dias(d) { return d instanceof Date && !isNaN(d) ? Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) : 0; }
   var FICHA = ['id', 'nombre', 'coleccion', 'provincia', 'provCode', 'localidad', 'zona', 'lat', 'lng', 'tipoCocina', 'direccion', 'categorias',
-    'precio', 'nota', 'recomendadoPor', 'urlMaps', 'web', 'fechaAlta', 'notaEn', 'quePedir', 'quePedirEn', 'platoFavorito', 'especialidad', 'probado', 'verificado', 'reserva', 'foto', 'pendiente', 'imprescindible', 'resena'];
+    'precio', 'nota', 'recomendadoPor', 'urlMaps', 'web', 'fechaAlta', 'notaEn', 'quePedir', 'quePedirEn', 'platoFavorito', 'especialidad', 'probado', 'verificado', 'reserva', 'foto', 'pendiente', 'imprescindible', 'resena',
+    'michelin', 'bib', 'soles'];
   var TARJETA = ['id', 'nombre', 'coleccion', 'provincia', 'provCode', 'localidad', 'zona', 'lat', 'lng', 'tipoCocina', 'categorias',
-    'precio', 'probado', 'fechaAlta', 'urlMaps', 'quePedir', 'platoFavorito', 'especialidad', 'pendiente', 'imprescindible'];
+    'precio', 'probado', 'fechaAlta', 'urlMaps', 'quePedir', 'platoFavorito', 'especialidad', 'pendiente', 'imprescindible',
+    'michelin', 'bib', 'soles'];
   function pick(r, keys) {
     var o = {};
     keys.forEach(function (k) {
@@ -544,6 +546,7 @@
       tipoCocina: o.tipoCocina || '', direccion: o.direccion || '', categorias: o.categorias || [], precio: o.precio || 0,
       nota: o.nota || '', recomendadoPor: o.recomendadoPor || '', urlMaps: o.urlMaps || '', web: o.web || '',
       fechaAlta: o.fechaAlta ? TB.parseDate(o.fechaAlta) : null, notaEn: o.notaEn || '', quePedir: o.quePedir || '', quePedirEn: o.quePedirEn || '', platoFavorito: o.platoFavorito || '', especialidad: o.especialidad || '',
+      michelin: +o.michelin || 0, bib: !!o.bib, soles: +o.soles || 0,
       probado: !!o.probado, verificado: o.verificado ? TB.parseDate(o.verificado) : null, reserva: o.reserva || '', foto: o.foto || '',
       pendiente: !!o.pendiente, imprescindible: !!o.imprescindible, resena: resenaValida(o.resena)
     };

@@ -31,6 +31,9 @@ TB.CONFIG = {
   // Rangos de precio en euros (decididos el 14/12/2026: € hasta 30 €, €€ 30–50 €, €€€ 50–100 €, €€€€ más de 100 €; por persona, sin bebida,
   // uno o dos entrantes, un principal y postre). Se encienden (true) cuando los precios de la hoja estén revisados con esa regla.
   rangosPrecio: true,
+  // Edición de cada guía de la que salen las distinciones (columnas estrellas_michelin, bib_gourmand y soles_repsol de la hoja).
+  // Cambiarla cuando se actualicen los datos: Michelin presenta a finales de noviembre o en diciembre; Repsol, a principios de año.
+  guias: { michelin: 2027, repsol: 2026 },
   hiddenCollections: ['portugal', 'italia', 'carretera'],
 
   sheetCsvUrl: '',

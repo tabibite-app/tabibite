@@ -168,6 +168,10 @@
     // 17/12/2026: el plato favorito de Pablo (sitios en los que ha estado) y la especialidad de la casa (investigación, sin comprobar)
     plato_favorito: ['plato favorito', 'plato_favorito', 'mi plato favorito', 'lo que mas me gusto'],
     especialidad_casa: ['especialidad casa', 'especialidad_casa', 'especialidad de la casa'],
+    // 18/12/2026: distinciones de las guías (Aguacate 2): estrellas Michelin (1-3 o *), Bib Gourmand (sí) y Soles Repsol (1-3)
+    estrellas_michelin: ['estrellas michelin', 'estrellas_michelin', 'estrella michelin', 'estrella_michelin', 'michelin'],
+    bib_gourmand: ['bib gourmand', 'bib_gourmand', 'bib'],
+    soles_repsol: ['soles repsol', 'soles_repsol', 'sol repsol', 'sol_repsol'],
     que_pedir_en: ['que pedir en', 'que_pedir_en', 'what to order'],
     probado: ['probado', 'probado por mi', 'visitado', 'lo he probado', 'probado autor'],
     imprescindible: ['imprescindible', 'imprescindibles'],
@@ -198,6 +202,13 @@
     m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);
     if (m) return new Date(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[2] - 1, +m[1]);
     return null;
+  }
+  // Estrellas o Soles: «1», «2», «3» o «*», «**», «***»; cualquier otra cosa («No», vacío) es 0
+  function nivelPremio(s) {
+    s = String(s == null ? '' : s).trim();
+    if (/^\*{1,3}$/.test(s)) return s.length;
+    var n = parseInt(s, 10);
+    return n >= 1 && n <= 3 ? n : 0;
   }
   function priceLevel(s) {
     s = String(s || '').trim();
@@ -354,7 +365,8 @@
     if (!provByCodeMap) { provByCodeMap = {}; (TB.PROVINCES || []).forEach(function (p) { provByCodeMap[p.code] = p; }); }
     var prov = rec.provCode ? provByCodeMap[rec.provCode] : null, coll = COLLECTIONS[rec.coleccion] || COLLECTIONS.espana;
     return norm([rec.localidad, rec.zona, rec.provincia, prov ? prov.official + ' ' + (prov.alt || []).join(' ') : '', coll.label, coll.en,
-      (rec.categorias || []).join(' '), rec.recomendadoPor, rec.quePedir, rec.quePedirEn, rec.platoFavorito, rec.especialidad, rec.tipoCocina, aliasBusqueda(rec)].join(' '));
+      (rec.categorias || []).join(' '), rec.recomendadoPor, rec.quePedir, rec.quePedirEn, rec.platoFavorito, rec.especialidad, rec.tipoCocina, aliasBusqueda(rec),
+      rec.michelin ? 'michelin estrella estrellas' : '', rec.bib ? 'bib gourmand michelin' : '', rec.soles ? 'repsol sol soles' : ''].join(' '));
   }
 
   // text: CSV o filas ya leídas (p. ej. de una hoja de Google): [[cabecera...], [fila...], ...]
@@ -408,6 +420,9 @@
         quePedirEn: get(r, 'que_pedir_en'),
         platoFavorito: get(r, 'plato_favorito'),
         especialidad: get(r, 'especialidad_casa'),
+        michelin: nivelPremio(get(r, 'estrellas_michelin')),
+        bib: /^(si|s|x|yes|y|1|true)$/.test(norm(get(r, 'bib_gourmand'))),
+        soles: nivelPremio(get(r, 'soles_repsol')),
         probado: /^(si|s|x|yes|y|1|true|ok)$/.test(norm(get(r, 'probado'))),
         // Imprescindible: cualquier marca («sí», «x», «1»…) menos «no»
         imprescindible: (function (v) { return !!v && !/^(no|n|0|false)$/.test(v); })(norm(get(r, 'imprescindible'))),

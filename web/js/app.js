@@ -415,6 +415,26 @@
     $('#q').value = ''; $('#btnClear').hidden = true; setHash('');
   }
 
+  /* ---------- Distinciones de las guías (iconos propios, no los logos de Michelin ni de Repsol) ---------- */
+  var IC_ESTRELLA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.7l-5.4 3 1.2-6-4.5-4.2 6.1-.7z"/></svg>';
+  var IC_SOL = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke-width="2" stroke-linecap="round" fill="none"/></svg>';
+  function premiosTxt(r) {
+    var g = C.guias || {}, out = [];
+    if (r.michelin) out.push(t(r.michelin > 1 ? 'prem.estN' : 'prem.est1', { n: r.michelin }) + (g.michelin ? ' (' + t('prem.guia', { y: g.michelin }) + ')' : ''));
+    else if (r.bib) out.push(t('prem.bib') + (g.michelin ? ' (' + t('prem.guia', { y: g.michelin }) + ')' : ''));
+    if (r.soles) out.push(t(r.soles > 1 ? 'prem.solN' : 'prem.sol1', { n: r.soles }) + (g.repsol ? ' (' + t('prem.guia', { y: g.repsol }) + ')' : ''));
+    return out.join(' · ');
+  }
+  // Una sola etiqueta compacta: el número de iconos es el número de estrellas o de Soles («★★ Michelin · ☀☀☀ Repsol»)
+  function premiosHtml(r) {
+    if (!r.michelin && !r.bib && !r.soles) return '';
+    var rep = function (svg, n) { return '<span class="premio-ic">' + new Array(n + 1).join(svg) + '</span>'; };
+    var mich = r.michelin ? rep(IC_ESTRELLA, r.michelin) + 'Michelin' : r.bib ? 'Bib Gourmand' : '';
+    var sol = r.soles ? rep(IC_SOL, r.soles) + 'Repsol' : '';
+    var txt = premiosTxt(r);
+    return '<span class="tag premio" role="img" title="' + esc(txt) + '" aria-label="' + esc(txt) + '">' + mich + (mich && sol ? '<span class="premio-sep" aria-hidden="true">·</span>' : '') + sol + '</span>';
+  }
+
   /* ---------- Etiquetas ---------- */
   function tagsHtml(r, d, full) {
     var tags = [], k = r.coleccion || 'espana';
@@ -447,7 +467,7 @@
       '<div class="card-top"><div><h3>' + esc(r.nombre) + '</h3><p class="where">' + esc(whereText(r)) + '</p></div>' +
       (x.d != null ? '<span class="dist"' + (x.cerca && S.lugar ? ' title="' + esc(t('cerca.desde', { d: TB.fmtDistance(x.d), lugar: S.lugar.nombre })) + '"' : '') +
         '><svg><use href="#i-pin"/></svg>' + TB.fmtDistance(x.d) + '</span>' : '') + '</div>' +
-      (tags ? '<div class="tags">' + tags + '</div>' : '') + platoTarjeta(r) +
+      (tags ? '<div class="tags">' + tags + '</div>' : '') + platoTarjeta(r) + (premiosHtml(r) ? '<div class="card-premios">' + premiosHtml(r) + '</div>' : '') +
       '<div class="card-actions">' + (r.lat != null ? '<button data-act="map">' + esc(t('seeOnMap')) + '</button>' : '') +
       '<a href="' + esc(r.urlMaps) + '" target="_blank" rel="noopener" data-act="gmaps">' + esc(t('openMapsShort')) + '<svg><use href="#i-ext"/></svg></a></div>' +
       '<button class="icon-btn card-fav' + (fav ? ' on' : '') + '" data-act="fav" aria-label="' + esc(t(fav ? 'favRemove' : 'favAdd')) + '" aria-pressed="' + fav + '"><svg><use href="#' + (fav ? 'i-heart-f' : 'i-heart') + '"/></svg></button>' +
@@ -653,6 +673,8 @@
     var tags = tagsHtml(r, distOf(r), true);
     $('#dTags').innerHTML = tags; $('#dTags').hidden = !tags;
     setBlock($('#dOrder'), dishLabel(r), orderOf(r));
+    var dp = $('#dPremios'), ph = premiosHtml(r);
+    dp.innerHTML = ph; dp.hidden = !ph;
     setBlock($('#dNote'), t('whyGo'), noteOf(r));
     paintResena(r);
     // «Ver más» solo si la ficha completa enseña algo más que la mini: foto, por qué ir, probado, tu reseña, quién lo recomendó o un «qué pedir» largo
@@ -1294,6 +1316,8 @@
   function renderTexts() {
     TB.applyStatic();
     ['#footLegal', '#aboutLegal'].forEach(function (id) { var l = $(id); if (l) l.href = TB.lang === 'en' ? 'legal.html#en' : 'legal.html'; });
+    var ap = $('#aboutPremios'), gu = C.guias || {};
+    if (ap) { ap.textContent = gu.michelin ? t('about.premios', { m: gu.michelin, r: gu.repsol }) : ''; ap.hidden = !gu.michelin; }
     var bn = $('#brandName'), nm = C.appName || '', m = nm.match(/^(.+?)([A-Z][a-z]+)$/);
     bn.textContent = m ? m[2] : nm;
     if (m) { var a = document.createElement('span'); a.className = 'brand-a'; a.textContent = m[1]; bn.insertBefore(a, bn.firstChild); }
