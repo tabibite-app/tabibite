@@ -462,6 +462,11 @@
     'guisos': 'Cocina tradicional', 'cuchara': 'Cocina tradicional', 'casera': 'Cocina tradicional'
   };
   TB.SINONIMOS = SINONIMOS;
+  /* Filtro «Guías»: michelin = con estrella Michelin (una o más), bib = Bib Gourmand, soles = con Sol Repsol (uno o más).
+     Letras en los campos cortos de datos.js: m, b y s. */
+  function letraGuia(g) { return g === 'michelin' ? 'm' : g === 'bib' ? 'b' : g === 'soles' ? 's' : ''; }
+  function guiasDe(r) { return (+r.michelin ? 'm' : '') + (r.bib ? 'b' : '') + (+r.soles ? 's' : ''); }
+  function tieneGuia(r, g) { var l = letraGuia(g); return !l || guiasDe(r).indexOf(l) >= 0; }
   function filterRecords(records, f) {
     f = f || {};
     var tokens = norm(f.q).split(' ').filter(Boolean);
@@ -476,6 +481,7 @@
       if (f.favs && !f.favs.has(r.id)) continue;
       if (f.onlyTried && !r.probado) continue;
       if (f.onlyImp && !r.imprescindible) continue;
+      if (f.guia && !tieneGuia(r, f.guia)) continue;
       if (f.onlyNew && !(r.fechaAlta && now - r.fechaAlta.getTime() <= newMs)) continue;
       if (f.bbox && (r.lat == null || r.lng < f.bbox[0] || r.lng > f.bbox[2] || r.lat < f.bbox[1] || r.lat > f.bbox[3])) continue;
       if (tokens.length) {
@@ -514,6 +520,7 @@
   TB.norm = norm; TB.slug = slug; TB.esc = esc; TB.idEstable = idEstable; TB.claveMaps = claveMaps;
   TB.parseCSV = parseCSV; TB.toCSV = toCSV; TB.parseCoords = parseCoords;
   TB.parseRestaurants = parseRestaurants; TB.filterRecords = filterRecords; TB.isNew = isNew;
+  TB.letraGuia = letraGuia; TB.guiasDe = guiasDe; TB.tieneGuia = tieneGuia;
   TB.distanceKm = distanceKm; TB.fmtDistance = fmtDistance; TB.fmtInt = fmtInt; TB.collectionKey = collectionKey;
   TB.mapsSearchUrl = mapsSearchUrl; TB.headerMap = headerMap; TB.parseDate = parseDate; TB.textoBusqueda = textoBusqueda; TB.aliasBusqueda = aliasBusqueda; TB.findProvince = findProvince;
 })(typeof window !== 'undefined' ? window : globalThis);

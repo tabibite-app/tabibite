@@ -690,6 +690,11 @@ TB.PROVINCES = [{"code": "01", "name": "Álava", "official": "Araba/Álava", "al
     'guisos': 'Cocina tradicional', 'cuchara': 'Cocina tradicional', 'casera': 'Cocina tradicional'
   };
   TB.SINONIMOS = SINONIMOS;
+  /* Filtro «Guías»: michelin = con estrella Michelin (una o más), bib = Bib Gourmand, soles = con Sol Repsol (uno o más).
+     Letras en los campos cortos de datos.js: m, b y s. */
+  function letraGuia(g) { return g === 'michelin' ? 'm' : g === 'bib' ? 'b' : g === 'soles' ? 's' : ''; }
+  function guiasDe(r) { return (+r.michelin ? 'm' : '') + (r.bib ? 'b' : '') + (+r.soles ? 's' : ''); }
+  function tieneGuia(r, g) { var l = letraGuia(g); return !l || guiasDe(r).indexOf(l) >= 0; }
   function filterRecords(records, f) {
     f = f || {};
     var tokens = norm(f.q).split(' ').filter(Boolean);
@@ -704,6 +709,7 @@ TB.PROVINCES = [{"code": "01", "name": "Álava", "official": "Araba/Álava", "al
       if (f.favs && !f.favs.has(r.id)) continue;
       if (f.onlyTried && !r.probado) continue;
       if (f.onlyImp && !r.imprescindible) continue;
+      if (f.guia && !tieneGuia(r, f.guia)) continue;
       if (f.onlyNew && !(r.fechaAlta && now - r.fechaAlta.getTime() <= newMs)) continue;
       if (f.bbox && (r.lat == null || r.lng < f.bbox[0] || r.lng > f.bbox[2] || r.lat < f.bbox[1] || r.lat > f.bbox[3])) continue;
       if (tokens.length) {
@@ -742,6 +748,7 @@ TB.PROVINCES = [{"code": "01", "name": "Álava", "official": "Araba/Álava", "al
   TB.norm = norm; TB.slug = slug; TB.esc = esc; TB.idEstable = idEstable; TB.claveMaps = claveMaps;
   TB.parseCSV = parseCSV; TB.toCSV = toCSV; TB.parseCoords = parseCoords;
   TB.parseRestaurants = parseRestaurants; TB.filterRecords = filterRecords; TB.isNew = isNew;
+  TB.letraGuia = letraGuia; TB.guiasDe = guiasDe; TB.tieneGuia = tieneGuia;
   TB.distanceKm = distanceKm; TB.fmtDistance = fmtDistance; TB.fmtInt = fmtInt; TB.collectionKey = collectionKey;
   TB.mapsSearchUrl = mapsSearchUrl; TB.headerMap = headerMap; TB.parseDate = parseDate; TB.textoBusqueda = textoBusqueda; TB.aliasBusqueda = aliasBusqueda; TB.findProvince = findProvince;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -906,6 +913,9 @@ TB.PROVINCES = [{"code": "01", "name": "Álava", "official": "Araba/Álava", "al
   function diaNum(dia) { return Math.floor((dia ? Date.parse(dia + 'T00:00:00Z') : Date.now()) / 864e5); }
   function rotar(h, dn) { var x = (h ^ Math.imul(dn + 1, 2654435761)) >>> 0; x = Math.imul(x ^ (x >>> 15), 2246822507) >>> 0; return (x ^ (x >>> 13)) >>> 0; }
   function limpio(s) { return String(s).replace(/[\x1d\x1e\x1f\n\r]/g, ' '); }
+  // Recuento de distinciones por guía: { michelin: n, bib: n, soles: n } (solo las que hay)
+  var NOMBRE_GUIA = { m: 'michelin', b: 'bib', s: 'soles' };
+  function sumarGuias(dest, g) { for (var j = 0; j < g.length; j++) { var k = NOMBRE_GUIA[g.charAt(j)]; if (k) dest[k] = (dest[k] || 0) + 1; } }
   // Los confirmados van antes que los pendientes (+64 supera a todo lo demás junto); después, los imprescindibles (+32)
   function riqueza(r, nuevo) { return (r.pendiente ? 0 : 64) + (r.imprescindible ? 32 : 0) + (r.probado ? 8 : 0) + (nuevo ? 4 : 0) + (r.quePedir ? 2 : 0) + (r.tipoCocina || r.categorias.length ? 1 : 0); }
 
@@ -914,7 +924,7 @@ TB.PROVINCES = [{"code": "01", "name": "Álava", "official": "Araba/Álava", "al
     opts = opts || {};
     var now = opts.now || Date.now(), newMs = (opts.newDays || 45) * 864e5;
     var res = { v: 1, gen: new Date(now).toISOString(), total: records.length, personas: 0, nprovs: 0,
-      colls: {}, provs: {}, cats: {}, precios: {}, probados: 0, nuevos: 0, imprescindibles: 0 };
+      colls: {}, provs: {}, cats: {}, precios: {}, probados: 0, nuevos: 0, imprescindibles: 0, guias: {} };
     var personas = {}, porProv = {}, cortos = [], largos = [];
     records.forEach(function (r) {
       var k = r.provCode || '_';
@@ -928,10 +938,13 @@ TB.PROVINCES = [{"code": "01", "name": "Álava", "official": "Araba/Álava", "al
       if (r.probado) { p.probados++; res.probados++; }
       if (r.imprescindible) { p.imprescindibles++; res.imprescindibles++; }
       if (nuevo) { p.nuevos++; res.nuevos++; }
+      var g = TB.guiasDe(r);
+      if (g) { sumarGuias(res.guias, g); sumarGuias(p.guias = p.guias || {}, g); }
       if (r.recomendadoPor) personas[TB.norm(r.recomendadoPor)] = 1;
       // Cortos: 0 id · 1 prov · 2 lat · 3 lng · 4 precio · 5 probado · 6 días alta · 7 riqueza · 8 huella · 9 lista · 10 cocinas · 11 imprescindible
+      //         12 guías (letras: m estrella Michelin, b Bib Gourmand, s Sol Repsol)
       cortos.push([r.id, k, r.lat == null ? '' : r.lat, r.lng == null ? '' : r.lng, r.precio || 0, r.probado ? 1 : 0, dias(r.fechaAlta),
-        riqueza(r, nuevo), huella(r.id), r.coleccion, limpio(r.categorias.join('|')), r.imprescindible ? 1 : ''].join(CAMPO));
+        riqueza(r, nuevo), huella(r.id), r.coleccion, limpio(r.categorias.join('|')), r.imprescindible ? 1 : '', g].join(CAMPO));
       // Largos (misma posición): 0 nombre · 1 texto · 2 tarjeta
       largos.push([limpio(r._name), limpio(r._text), JSON.stringify(pick(r, TARJETA))].join(CAMPO));
     });
@@ -963,8 +976,38 @@ TB.PROVINCES = [{"code": "01", "name": "Álava", "official": "Araba/Álava", "al
   }
   // Los campos cortos (filtros, distancias, orden) se leen de una sección pequeña; los textos largos solo cuando hacen falta.
   Motor.prototype._c = function () {
-    if (!this.cortos) { var t = this.secs.c || ''; this.cortos = t ? t.split('\n').map(function (l) { return l.split(CAMPO); }) : []; }
+    if (!this.cortos) {
+      var t = this.secs.c || ''; this.cortos = t ? t.split('\n').map(function (l) { return l.split(CAMPO); }) : [];
+      if (this.cortos.length && this.cortos[0].length < 13) this._guiasDeTarjetas();
+    }
     return this.cortos;
+  };
+  // Lista preparada por un script de la hoja anterior al filtro «Guías» (18/12/2026): sin el campo 12.
+  // Se saca de la tarjeta de cada sitio, que ya trae michelin, bib y soles. Así no hace falta volver a pegar el script.
+  Motor.prototype._guiasDeTarjetas = function () {
+    var C = this.cortos, L = (this.secs.i || '').split('\n');
+    for (var i = 0; i < C.length; i++) {
+      var g = '';
+      try { var f = (L[i] || '').split(CAMPO); g = f[2] ? TB.guiasDe(JSON.parse(f[2])) : ''; } catch (e) { g = ''; }
+      C[i][12] = g;
+    }
+  };
+  // El resumen tal como se manda a la web. Si la lista no traía el recuento de guías, se calcula aquí una vez.
+  Motor.prototype.resumenTxt = function () {
+    if (this._resTxt == null) {
+      var res = this.resumen;
+      if (res.guias) this._resTxt = this.secs.TB1;
+      else {
+        var C = this._c(); res.guias = {};
+        for (var i = 0; i < C.length; i++) {
+          var g = C[i][12]; if (!g) continue;
+          sumarGuias(res.guias, g);
+          var p = res.provs && res.provs[C[i][1]]; if (p) sumarGuias(p.guias = p.guias || {}, g);
+        }
+        this._resTxt = JSON.stringify(res);
+      }
+    }
+    return this._resTxt;
   };
   Motor.prototype._l = function () {
     if (!this.largos) {
@@ -1025,9 +1068,9 @@ TB.PROVINCES = [{"code": "01", "name": "Álava", "official": "Araba/Álava", "al
     for (var q = 0; q < lista.length; q++) if (lista[q].id === real) return lista[q];
     return null;
   };
-  // Filtros de la búsqueda (lista, provincia, precio, probados, nuevos, cocinas) sobre los campos cortos
+  // Filtros de la búsqueda (lista, provincia, precio, probados, imprescindibles, guías, nuevos, cocinas) sobre los campos cortos
   function filtro(p) {
-    var cats = p.cats || [], precios = (p.precios || []).map(Number);
+    var cats = p.cats || [], precios = (p.precios || []).map(Number), lg = TB.letraGuia(p.guia);
     var hoy = Math.floor(Date.now() / 864e5), diasNuevo = p.diasNuevo || 45;
     return function (r) {
       if (p.coll && r[9] !== p.coll) return false;
@@ -1035,12 +1078,13 @@ TB.PROVINCES = [{"code": "01", "name": "Álava", "official": "Araba/Álava", "al
       if (precios.length && precios.indexOf(+r[4]) < 0) return false;
       if (p.probados && r[5] !== '1') return false;
       if (p.imp && r[11] !== '1') return false;
+      if (lg && (r[12] || '').indexOf(lg) < 0) return false;
       if (p.nuevos && !(+r[6] && hoy - +r[6] <= diasNuevo)) return false;
       if (cats.length) { var rc = r[10].split('|'); for (var c = 0; c < cats.length; c++) if (rc.indexOf(cats[c]) >= 0) return true; return false; }
       return true;
     };
   }
-  // p: { q, cats:[], precios:[], probados, nuevos, diasNuevo, coll, prov, lat, lng, orden: rel|near|az|new, n, dia, cerca }
+  // p: { q, cats:[], precios:[], probados, imp, guia: michelin|bib|soles, nuevos, diasNuevo, coll, prov, lat, lng, orden: rel|near|az|new, n, dia, cerca }
   // Con p.cerca, si lo buscado es un pueblo o una ciudad, añade { lugar, cerca } (ver cercaDe).
   Motor.prototype.buscar = function (p) {
     p = p || {};
