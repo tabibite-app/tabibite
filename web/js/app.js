@@ -1152,6 +1152,8 @@
   function pickSuggest(i) {
     var it = sgItems[i]; if (!it) return;
     $('#suggest').hidden = true;
+    // En el móvil, el teclado no puede quedarse tapando las fichas que salen (18/12)
+    $('#q').blur();
     if (it.t === 'prov' || it.t === 'coll') {
       $('#q').value = ''; S.q = ''; $('#btnClear').hidden = true;
       if (it.t === 'prov') selectProv(it.v); else selectColl(it.v);
@@ -1408,7 +1410,15 @@
       $('#aboutInstalar').addEventListener('click', function () { abrirInstalar('acerca'); });
     }
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
-      try { navigator.serviceWorker.register('sw.js').catch(function () { /* sin SW */ }); } catch (e) { /* entorno sin SW */ }
+      try {
+        navigator.serviceWorker.register('sw.js').then(function (reg) {
+          // Una pestaña que se queda abierta horas no se enteraba de las versiones nuevas: se pregunta al volver a ella
+          // y cada 30 minutos (como mucho una vez cada 10 minutos)
+          var ultima = Date.now(), mirar = function () { if (Date.now() - ultima < 6e5) return; ultima = Date.now(); reg.update().catch(function () {}); };
+          document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') mirar(); });
+          setInterval(mirar, 18e5);
+        }).catch(function () { /* sin SW */ });
+      } catch (e) { /* entorno sin SW */ }
       // Versión nueva publicada: se recarga una vez (salvo si hay una ventana abierta, para no perder lo escrito)
       var habiaSW = !!navigator.serviceWorker.controller, recargando = false;
       navigator.serviceWorker.addEventListener('controllerchange', function () {
@@ -1484,6 +1494,11 @@
     $('#chips').addEventListener('click', onChip);
     $('#list').addEventListener('click', onListClick);
     $('#listNote').addEventListener('click', onListClick);
+    // En el móvil: si el teclado está abierto y tocas la lista, el mapa o la ficha, se esconde (como en Google Maps)
+    ['#listPane', '#map', '#detail'].forEach(function (sel) {
+      var el = $(sel); if (!el) return;
+      el.addEventListener('touchstart', function () { if (document.activeElement === $('#q')) $('#q').blur(); }, { passive: true });
+    });
     $('#list').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.classList.contains('card')) openDetail(e.target.dataset.id, { fly: true }); });
     var q = $('#q'), tm;
     q.addEventListener('input', function () {
