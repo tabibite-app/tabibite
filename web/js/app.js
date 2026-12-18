@@ -456,8 +456,19 @@
   // El plato, también en la tarjeta (una línea): «Lo que más me gustó · …», «Un plato que pedir · …» o «Menú degustación»
   function platoTarjeta(r) {
     var txt = orderOf(r); if (!txt) return '';
-    var lab = dishLabel(r);
-    return '<p class="card-dish' + (r.platoFavorito ? ' fav' : '') + '">' + (lab ? '<b>' + esc(lab) + '</b>' : '') + esc(txt) + '</p>';
+    var lab = dishLabel(r), alt = platoBuscado(r);
+    if (alt) { txt = alt.txt; lab = alt.lab; }
+    return '<p class="card-dish' + (r.platoFavorito && !alt ? ' fav' : '') + '">' + (lab ? '<b>' + esc(lab) + '</b>' : '') + esc(txt) + '</p>';
+  }
+  function platoBuscado(r) {
+    if (!S.q) return null;
+    var tks = TB.norm(S.q).split(' ').filter(function (x) { return x.length > 2; });
+    if (!tks.length) return null;
+    var cuenta = function (x) { var n = TB.norm(x || ''); return tks.filter(function (k) { return n.indexOf(k) >= 0; }).length; };
+    var actual = cuenta(orderOf(r)), mejor = null;
+    [[r.platoFavorito, t('favDish')], [TB.lang === 'en' && r.quePedirEn ? r.quePedirEn : r.quePedir, t('whatToOrder')], [esMenuDeg(r.especialidad) ? '' : r.especialidad, t('houseDish')]]
+      .forEach(function (c) { var n = c[0] ? cuenta(c[0]) : 0; if (n > actual && (!mejor || n > mejor.n)) mejor = { n: n, txt: c[0], lab: c[1] }; });
+    return mejor;
   }
   // Cabecera de los sitios de alrededor: «Cerca de Lebrija» o, si no hay nada en el pueblo, «Nada en Trebujena todavía»
   function cercaHead(textN) {
@@ -521,6 +532,11 @@
     S.salto = null; S.q = ''; $('#q').value = ''; $('#btnClear').hidden = true; S.lugar = null;
     S.prov = v.prov; S.coll = v.coll; S.isla = v.isla; setHash(currentScopeHash());
     applyFilters().then(function () { if (S.prov && S.mapReady) TB.Map.fitBbox(provByCode(S.prov).bbox); });
+  }
+  // Borrar lo escrito: si la búsqueda había saltado a toda la guía, se vuelve a donde se estaba (Teruel)
+  function vaciarBusqueda() {
+    if (S.salto) { volverSalto(); return; }
+    S.q = ''; applyFilters();
   }
   // Línea de cobertura: en las provincias con pocos sitios, decirlo y pedir sugerencias ahí mismo
   function notaCobertura(n) {
@@ -1153,7 +1169,7 @@
     hideWelcome();
     return applyFilters().then(function () {
       if (!S.q) return;
-      var b = boundsOfResults(400), L = S.cercaN && S.lugar;
+      var b = boundsOfResults(400, TB.Map.SPAIN) || boundsOfResults(400), L = S.cercaN && S.lugar;
       if (b && L) b = [Math.min(b[0], L.lng), Math.min(b[1], L.lat), Math.max(b[2], L.lng), Math.max(b[3], L.lat)];
       if (b) TB.Map.fitBbox(b);
     });
@@ -1448,7 +1464,7 @@
     var q = $('#q'), tm;
     q.addEventListener('input', function () {
       $('#btnClear').hidden = !q.value; clearTimeout(tm); tm = setTimeout(renderSuggest, 90);
-      if (!q.value && S.q) { S.q = ''; applyFilters(); }
+      if (!q.value && S.q) vaciarBusqueda();
     });
     q.addEventListener('keydown', function (e) {
       var box = $('#suggest');
@@ -1463,7 +1479,7 @@
     $('#suggest').addEventListener('mousedown', function (e) { e.preventDefault(); });
     $('#suggest').addEventListener('click', function (e) { var b = e.target.closest('.sg'); if (b) pickSuggest(+b.dataset.i); });
     document.addEventListener('click', function (e) { if (!e.target.closest('.search')) $('#suggest').hidden = true; });
-    $('#btnClear').addEventListener('click', function () { q.value = ''; $('#btnClear').hidden = true; $('#suggest').hidden = true; if (S.q) { S.q = ''; applyFilters(); } q.focus(); });
+    $('#btnClear').addEventListener('click', function () { q.value = ''; $('#btnClear').hidden = true; $('#suggest').hidden = true; if (S.q) vaciarBusqueda(); q.focus(); });
     $('#btnLocate').addEventListener('click', function () { locate(); });
     $('#btnWelcomeLocate').addEventListener('click', function () { locate(); });
     $('#nearCta').addEventListener('click', function () { locate({ keep: true }); });

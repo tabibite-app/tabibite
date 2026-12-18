@@ -185,7 +185,7 @@
     if (map && map.getSource('rb')) map.getSource('rb').setData({ type: 'FeatureCollection', features: [] });
   }
   function abbr(n) { return n >= 1000 ? (Math.round(n / 100) / 10).toString().replace('.', TB.lang === 'en' ? '.' : ',') + 'k' : String(n); }
-  function tamBurbuja(n) { return n < 10 ? 36 : n < 50 ? 42 : n < 200 ? 50 : 58; }
+  function tamBurbuja(n) { return n < 10 ? 34 : n < 50 ? 38 : n < 200 ? 44 : 50; }
   function setBubbles(items) {
     idsEnMapa = {};
     if (!map || !map.getSource('r')) { pendingBubbles = items; pendingData = null; return; }

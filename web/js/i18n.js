@@ -284,10 +284,12 @@
     var saved = null;
     try { saved = localStorage.getItem('tb_lang'); } catch (e) { /* sin almacenamiento */ }
     if (saved === 'es' || saved === 'en') return saved;
-    var nav = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+    // Español si el navegador lo tiene en cualquier puesto (un móvil en inglés con el español de segundo idioma);
+    // inglés solo si no tiene ninguno de los idiomas de España
+    var lista = (navigator.languages && navigator.languages.length ? Array.prototype.slice.call(navigator.languages) : [navigator.language || '']).filter(Boolean);
     var def = (TB.CONFIG && TB.CONFIG.defaultLang) || 'es';
-    if (/^es|^ca|^gl|^eu/i.test(nav)) return 'es';
-    return nav ? 'en' : def;
+    if (!lista.length) return def;
+    return lista.some(function (l) { return /^(es|ca|gl|eu)\b/i.test(l); }) ? 'es' : 'en';
   }
   TB.lang = detect();
 
