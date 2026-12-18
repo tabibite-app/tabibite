@@ -1215,7 +1215,7 @@ function motor(env, ctx) {
 
 // Lanzamiento: a partir de esta hora la web es la pública (ver TB.Datos.lanzamiento). La web tiene la misma fecha en js/config.js.
 const LANZAMIENTO = '';   // APLAZADO, sin fecha (14/12). La misma que en web/js/config.js; vacío = sigue la beta
-const PRONTO = 'portugal,italia';   // listas que el día del lanzamiento salen como «Muy pronto»
+const PRONTO = '';   // listas que el día del lanzamiento salen como «Muy pronto». Vacío (18/12): Portugal e Italia se ven siempre
 function lanzado(env) { const t = Date.parse(env.LANZAMIENTO || LANZAMIENTO); return !isNaN(t) && Date.now() >= t; }
 function listasPronto(env) { return String(env.PRONTO != null ? env.PRONTO : PRONTO).split(',').map(s => s.trim()).filter(Boolean); }
 
