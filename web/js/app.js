@@ -687,7 +687,7 @@
     if (r.recomendadoPor) {
       // Cada @cuenta enlaza a su perfil de X («@a, @b»); un nombre sin @ va tal cual
       by.innerHTML = esc(t('recBy', { who: '\u0000' })).replace('\u0000', enlaceX(r.recomendadoPor)); by.hidden = false;
-    } else if (r.paraProbar) {
+    } else if (r.paraProbar && !r.probado && !r.resena) {   // si ya lo ha probado, manda «Probado por» y su reseña
       by.innerHTML = '<span class="d-by-pp">' + esc(t('prov.pp.' + guiaQueAvala(r))) + '</span>'; by.hidden = false;
     } else if (!r.pendiente && !r.probado && !r.resena) {
       by.innerHTML = enlaceX(t('prov.comunidad')) + ' <button class="d-by-q" type="button" aria-expanded="false">' + esc(t('prov.que')) + '</button>' +
