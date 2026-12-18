@@ -611,6 +611,8 @@
     el.innerHTML = label ? '<b>' + esc(label) + '</b>' + esc(text) : '<span class="d-solo">' + esc(text) + '</span>'; el.hidden = false;
   }
   // Tu reseña en X: el texto del tuit, la fecha y el enlace (el tuit no se incrusta: sin rastreo ni cookies de X)
+  // Qué guía avala un sitio «para probar»: Michelin (estrella o Bib), Repsol (Soles) o las dos
+  function guiaQueAvala(r) { var m = r.michelin || r.bib, s = r.soles; return m && s ? 'ambas' : m ? 'michelin' : 'repsol'; }
   function paintResena(r) {
     var box = $('#dResena'), x = r.resena;
     if (!x || !x.t || !/^https:\/\/(x|twitter)\.com\//.test(x.u || '')) { box.hidden = true; return; }
@@ -678,12 +680,19 @@
     setBlock($('#dNote'), t('whyGo'), noteOf(r));
     paintResena(r);
     // «Ver más» solo si la ficha completa enseña algo más que la mini: foto, por qué ir, probado, tu reseña, quién lo recomendó o un «qué pedir» largo
-    $('#dMas').hidden = !(r.foto || noteOf(r) || r.probado || r.resena || r.recomendadoPor || (orderOf(r) || '').length > 40);
+    $('#dMas').hidden = !(r.foto || noteOf(r) || r.probado || r.resena || r.recomendadoPor || r.paraProbar || (orderOf(r) || '').length > 40);
     var by = $('#dBy');
+    var enlaceX = function (txt) { return esc(txt).replace(/@([A-Za-z0-9_]{1,15})\b/g, function (m, h) { return '<a href="https://x.com/' + h + '" target="_blank" rel="noopener">@' + h + '</a>'; }); };
+    // De dónde sale el sitio (18/12/2026): quién lo recomendó; si no se sabe, «la comunidad»; los «para probar», la guía que lo avala
     if (r.recomendadoPor) {
       // Cada @cuenta enlaza a su perfil de X («@a, @b»); un nombre sin @ va tal cual
-      var who = esc(r.recomendadoPor).replace(/@([A-Za-z0-9_]{1,15})\b/g, function (m, h) { return '<a href="https://x.com/' + h + '" target="_blank" rel="noopener">@' + h + '</a>'; });
-      by.innerHTML = esc(t('recBy', { who: '\u0000' })).replace('\u0000', who); by.hidden = false;
+      by.innerHTML = esc(t('recBy', { who: '\u0000' })).replace('\u0000', enlaceX(r.recomendadoPor)); by.hidden = false;
+    } else if (r.paraProbar) {
+      by.innerHTML = '<span class="d-by-pp">' + esc(t('prov.pp.' + guiaQueAvala(r))) + '</span>'; by.hidden = false;
+    } else if (!r.pendiente && !r.probado && !r.resena) {
+      by.innerHTML = enlaceX(t('prov.comunidad')) + ' <button class="d-by-q" type="button" aria-expanded="false">' + esc(t('prov.que')) + '</button>' +
+        '<span class="d-by-exp" hidden>' + esc(t('prov.explica')) + '</span>';
+      by.hidden = false;
     } else by.hidden = true;
     var chk = $('#dChecked');
     if (r.verificado) {
@@ -1613,6 +1622,10 @@
     $('#provColls').addEventListener('click', function (e) { var b = e.target.closest('[data-coll]'); if (b) selectColl(b.dataset.coll); });
     $('#listsGrid').addEventListener('click', function (e) { var b = e.target.closest('[data-coll]'); if (b) selectColl(b.dataset.coll); });
     $('#filtrosBody').addEventListener('click', onFiltro);
+    $('#dBy').addEventListener('click', function (e) {
+      var b = e.target.closest('.d-by-q'); if (!b) return;
+      var x = $('#dBy .d-by-exp'), abre = x.hidden; x.hidden = !abre; b.setAttribute('aria-expanded', abre);
+    });
     $('#filtrosBorrar').addEventListener('click', borrarFiltros);
     $('#filtrosVer').addEventListener('click', closeModals);
     $('#btnGuardTop').addEventListener('click', function () { S.onlyFavs = !S.onlyFavs; hideWelcome(); applyFilters(); });

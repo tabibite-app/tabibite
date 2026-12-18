@@ -412,6 +412,8 @@ var window = globalThis;
       var estado = norm(get(r, 'estado'));
       if (estado === 'cerrado' || estado === 'oculto' || estado === 'borrado') return;
       var pendiente = /^pendiente/.test(estado);   // «Pendiente (Quiero ir)»: de tu lista de pendientes
+      // «Para probar» (18/12/2026): pendientes que se publican porque los avala una guía; la ficha lo dice
+      var paraProbar = /^para probar/.test(estado);
       if (pendiente && opts && opts.sinPendientes) { nHidden++; return; }
       // Lista Plus: nunca se enseña en la versión gratuita (y esas filas no deberían estar en la hoja publicada)
       if (/^(si|x|1|true|plus|premium|pago|de pago)$/.test(norm(get(r, 'plus')))) { nHidden++; return; }
@@ -457,7 +459,8 @@ var window = globalThis;
         verificado: parseDate(get(r, 'verificado')),
         reserva: bookingKey(get(r, 'reserva')),
         foto: /^https?:\/\/|^fotos\//i.test(get(r, 'foto')) ? get(r, 'foto') : '',
-        pendiente: pendiente
+        pendiente: pendiente,
+        paraProbar: paraProbar
       };
       if (rec.urlMaps && !/^https?:\/\//i.test(rec.urlMaps)) rec.urlMaps = '';
       if (rec.web && !/^https?:\/\//i.test(rec.web)) rec.web = /^[\w.-]+\.[a-z]{2,}/i.test(rec.web) ? 'https://' + rec.web : '';
@@ -694,7 +697,7 @@ var window = globalThis;
   function dias(d) { return d instanceof Date && !isNaN(d) ? Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) : 0; }
   var FICHA = ['id', 'nombre', 'coleccion', 'provincia', 'provCode', 'localidad', 'zona', 'lat', 'lng', 'tipoCocina', 'direccion', 'categorias',
     'precio', 'nota', 'recomendadoPor', 'urlMaps', 'web', 'fechaAlta', 'notaEn', 'quePedir', 'quePedirEn', 'platoFavorito', 'especialidad', 'probado', 'verificado', 'reserva', 'foto', 'pendiente', 'imprescindible', 'resena',
-    'michelin', 'bib', 'soles'];
+    'michelin', 'bib', 'soles', 'paraProbar'];
   var TARJETA = ['id', 'nombre', 'coleccion', 'provincia', 'provCode', 'localidad', 'zona', 'lat', 'lng', 'tipoCocina', 'categorias',
     'precio', 'probado', 'fechaAlta', 'urlMaps', 'quePedir', 'platoFavorito', 'especialidad', 'pendiente', 'imprescindible',
     'michelin', 'bib', 'soles'];
@@ -1140,7 +1143,7 @@ var window = globalThis;
       fechaAlta: o.fechaAlta ? TB.parseDate(o.fechaAlta) : null, notaEn: o.notaEn || '', quePedir: o.quePedir || '', quePedirEn: o.quePedirEn || '', platoFavorito: o.platoFavorito || '', especialidad: o.especialidad || '',
       michelin: +o.michelin || 0, bib: !!o.bib, soles: +o.soles || 0,
       probado: !!o.probado, verificado: o.verificado ? TB.parseDate(o.verificado) : null, reserva: o.reserva || '', foto: o.foto || '',
-      pendiente: !!o.pendiente, imprescindible: !!o.imprescindible, resena: resenaValida(o.resena)
+      pendiente: !!o.pendiente, imprescindible: !!o.imprescindible, resena: resenaValida(o.resena), paraProbar: !!o.paraProbar
     };
     if (!r.urlMaps) r.urlMaps = TB.mapsSearchUrl(r);
     r._name = TB.norm(r.nombre);

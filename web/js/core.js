@@ -384,6 +384,8 @@
       var estado = norm(get(r, 'estado'));
       if (estado === 'cerrado' || estado === 'oculto' || estado === 'borrado') return;
       var pendiente = /^pendiente/.test(estado);   // «Pendiente (Quiero ir)»: de tu lista de pendientes
+      // «Para probar» (18/12/2026): pendientes que se publican porque los avala una guía; la ficha lo dice
+      var paraProbar = /^para probar/.test(estado);
       if (pendiente && opts && opts.sinPendientes) { nHidden++; return; }
       // Lista Plus: nunca se enseña en la versión gratuita (y esas filas no deberían estar en la hoja publicada)
       if (/^(si|x|1|true|plus|premium|pago|de pago)$/.test(norm(get(r, 'plus')))) { nHidden++; return; }
@@ -429,7 +431,8 @@
         verificado: parseDate(get(r, 'verificado')),
         reserva: bookingKey(get(r, 'reserva')),
         foto: /^https?:\/\/|^fotos\//i.test(get(r, 'foto')) ? get(r, 'foto') : '',
-        pendiente: pendiente
+        pendiente: pendiente,
+        paraProbar: paraProbar
       };
       if (rec.urlMaps && !/^https?:\/\//i.test(rec.urlMaps)) rec.urlMaps = '';
       if (rec.web && !/^https?:\/\//i.test(rec.web)) rec.web = /^[\w.-]+\.[a-z]{2,}/i.test(rec.web) ? 'https://' + rec.web : '';

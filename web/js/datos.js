@@ -139,7 +139,7 @@
   function dias(d) { return d instanceof Date && !isNaN(d) ? Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) : 0; }
   var FICHA = ['id', 'nombre', 'coleccion', 'provincia', 'provCode', 'localidad', 'zona', 'lat', 'lng', 'tipoCocina', 'direccion', 'categorias',
     'precio', 'nota', 'recomendadoPor', 'urlMaps', 'web', 'fechaAlta', 'notaEn', 'quePedir', 'quePedirEn', 'platoFavorito', 'especialidad', 'probado', 'verificado', 'reserva', 'foto', 'pendiente', 'imprescindible', 'resena',
-    'michelin', 'bib', 'soles'];
+    'michelin', 'bib', 'soles', 'paraProbar'];
   var TARJETA = ['id', 'nombre', 'coleccion', 'provincia', 'provCode', 'localidad', 'zona', 'lat', 'lng', 'tipoCocina', 'categorias',
     'precio', 'probado', 'fechaAlta', 'urlMaps', 'quePedir', 'platoFavorito', 'especialidad', 'pendiente', 'imprescindible',
     'michelin', 'bib', 'soles'];
@@ -585,7 +585,7 @@
       fechaAlta: o.fechaAlta ? TB.parseDate(o.fechaAlta) : null, notaEn: o.notaEn || '', quePedir: o.quePedir || '', quePedirEn: o.quePedirEn || '', platoFavorito: o.platoFavorito || '', especialidad: o.especialidad || '',
       michelin: +o.michelin || 0, bib: !!o.bib, soles: +o.soles || 0,
       probado: !!o.probado, verificado: o.verificado ? TB.parseDate(o.verificado) : null, reserva: o.reserva || '', foto: o.foto || '',
-      pendiente: !!o.pendiente, imprescindible: !!o.imprescindible, resena: resenaValida(o.resena)
+      pendiente: !!o.pendiente, imprescindible: !!o.imprescindible, resena: resenaValida(o.resena), paraProbar: !!o.paraProbar
     };
     if (!r.urlMaps) r.urlMaps = TB.mapsSearchUrl(r);
     r._name = TB.norm(r.nombre);
