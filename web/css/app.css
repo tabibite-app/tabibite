@@ -486,6 +486,9 @@ button.tag.lista{cursor:pointer;font-family:inherit;line-height:inherit}
 .chip.prem svg{color:var(--gold)}.chip.prem.on{background:var(--prem);border-color:var(--prem);color:#fff}.chip.prem.on svg{color:var(--gold)}
 .mk-pt.prem i{background:var(--prem);border-color:var(--gold)}.mk-pt.prem svg{color:var(--gold)}
 .mk-pt.prem.sel i{background:#000;box-shadow:0 0 0 8px rgba(233,185,73,.3),0 4px 12px rgba(15,23,42,.35)}
+/* Un imprescindible es siempre el sello, también si es de una lista especial o está guardado: seleccionado solo se agranda.
+   Sin esto, el fondo negro y el halo dorado (o rojo) de la regla de arriba salían como un cuadrado detrás del sello. */
+.mk-pt.imp.prem.sel i,.mk-pt.imp.fav.sel i,.mk-pt.imp.fav.prem.sel i,.mk-pt.imp.fav.prem i{background:none;border:0;box-shadow:none}
 .mk-cl.prem{background:var(--prem);color:var(--gold);box-shadow:0 0 0 5px rgba(233,185,73,.3),0 3px 10px rgba(15,23,42,.25)}
 .coll-btn.prem{background:#fbf7ec;border-color:#efe0b5;color:var(--prem)}.coll-btn.prem .coll-name svg{color:#b8860b}
 .lists-grid{grid-template-columns:1fr;margin-top:4px}.modal-sub{margin:2px 0 0;color:var(--ink-2);font-size:13.5px}
