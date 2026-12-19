@@ -408,6 +408,28 @@
     return '<button class="chip menu' + (on ? ' on' : '') + '" ' + attrs + ' aria-haspopup="dialog" aria-pressed="' + !!on + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' +
       esc(label) + '<svg class="chev" aria-hidden="true"><use href="#i-down"/></svg></button>';
   }
+  // Los filtros del panel que están puestos, uno a uno, para la barra (guía, probados, novedades, cocinas y precios)
+  function filtrosPuestos() {
+    var out = [];
+    if (S.guia) out.push({ t: 'guia', label: t('guias.' + S.guia) });
+    if (S.onlyTried) out.push({ t: 'tried', label: t('chip.tried') });
+    if (S.onlyNew) out.push({ t: 'new', label: t('chip.new') });
+    S.cats.forEach(function (c) { out.push({ t: 'cat', v: c, label: TB.tCat(c) }); });
+    S.prices.slice().sort().forEach(function (n) { out.push({ t: 'price', v: n, label: priceTxt(n) }); });
+    return out;
+  }
+  function quitarFiltro(tipo, v) {
+    if (tipo === 'guia' || tipo === 'todos') S.guia = '';
+    if (tipo === 'tried' || tipo === 'todos') S.onlyTried = false;
+    if (tipo === 'new' || tipo === 'todos') { S.onlyNew = false; if (S.sort === 'new') S.sort = S.user ? 'near' : 'rel'; }
+    if (tipo === 'cat') { var i = S.cats.indexOf(v); if (i >= 0) S.cats.splice(i, 1); }
+    if (tipo === 'price') { var j = S.prices.indexOf(+v); if (j >= 0) S.prices.splice(j, 1); }
+    if (tipo === 'todos') { S.cats = []; S.prices = []; }
+    medir('quitar_filtro', { s: tipo });
+    hideWelcome();
+    $('#sort').value = S.sort;
+    return applyFilters().then(function (res) { if (res) encuadrarFiltro(); });
+  }
   // Filtros del panel que están puestos: cocinas, precios, guía, probados y nuevos
   function nFiltrosPanel() { return S.cats.length + S.prices.length + (S.guia ? 1 : 0) + (S.onlyTried ? 1 : 0) + (S.onlyNew ? 1 : 0); }
   /* Barra de filtros (18/12/2026): seis botones en vez de veinte.
@@ -417,6 +439,13 @@
     var h = [], nf = nFiltrosPanel();
     h.push('<button class="chip filtros' + (nf ? ' on' : '') + '" data-chip="filtros" aria-haspopup="dialog"' + (nf ? ' aria-label="' + esc(t('filtros.aria', { n: nf })) + '"' : '') + '>' +
       '<svg aria-hidden="true"><use href="#i-filtros"/></svg>' + esc(t('chip.filtros')) + (nf ? '<span class="chip-n" aria-hidden="true">' + nf + '</span>' : '') + '</button>');
+    // Cada filtro puesto sale aquí con su «×»: un toque y se quita, sin volver al panel (Pablo, 19/12)
+    filtrosPuestos().forEach(function (f) {
+      h.push('<button class="chip on quita" data-chip="quita" data-t="' + f.t + '"' + (f.v != null ? ' data-v="' + esc(String(f.v)) + '"' : '') +
+        ' aria-label="' + esc(t('chip.quitar', { x: f.label })) + '" title="' + esc(t('chip.quitar', { x: f.label })) + '">' +
+        '<svg aria-hidden="true"><use href="#i-x"/></svg>' + esc(f.label) + '</button>');
+    });
+    if (nf > 1) h.push('<button class="chip limpiar" data-chip="limpiar">' + esc(t('chip.limpiar')) + '</button>');
     if (S.prov) h.push(chip(pn(provByCode(S.prov)), 'data-chip="prov"', true, 'prov', 'i-x'));
     else h.push(chip(t('chip.spain'), 'data-chip="prov"', false, 'prov', 'i-down'));
     var islas = S.prov && S.islaN ? islasDe(S.prov).filter(function (i) { return S.islaN[i.k]; }) : [];
@@ -428,10 +457,9 @@
     // Listas especiales (carretera, Portugal, Italia): botón propio, no van con las provincias (Pablo, 18/12)
     if (S.coll) h.push(chip(collLabel(S.coll, true), 'data-chip="lists"', true, 'prem', 'i-x'));
     else if (hasColls.length) h.push(chip(t('chip.lists'), 'data-chip="lists"', false, 'prem', 'i-star'));
-    var nc = S.cats.length;
-    if (topCats.length || nc) h.push(chipMenu(nc === 1 ? TB.tCat(S.cats[0]) : nc ? t('chip.cocina') + ' · ' + nc : t('chip.cocina'), 'data-chip="cocina"', nc > 0));
-    var ps = S.prices.slice().sort();
-    if (hasPrices.length || ps.length) h.push(chipMenu(ps.length ? ps.map(priceTxt).join(' · ') : t('chip.precio'), 'data-chip="precio"', ps.length > 0, t('priceTitle')));
+    // Cocina y Precio abren su parte del panel; lo elegido ya sale delante, con su «×»
+    if (topCats.length || S.cats.length) h.push(chipMenu(t('chip.cocina'), 'data-chip="cocina"', false));
+    if (hasPrices.length || S.prices.length) h.push(chipMenu(t('chip.precio'), 'data-chip="precio"', false, t('priceTitle')));
     if (S.bbox) h.push(chip(t('chip.bbox'), 'data-chip="bbox"', true, '', 'i-x'));
     $('#chips').innerHTML = h.join('');
     var ph = $('#priceHint'); if (ph) ph.hidden = true;   // los rangos de precio van ahora en el panel
@@ -451,6 +479,8 @@
     var b = e.target.closest('[data-chip]'); if (!b) return;
     var k = b.dataset.chip, v = b.dataset.v;
     if (k === 'filtros' || k === 'cocina' || k === 'precio') return openFiltros(k === 'filtros' ? 'todo' : k);
+    if (k === 'quita') return quitarFiltro(b.dataset.t, v);
+    if (k === 'limpiar') return quitarFiltro('todos');
     if (k === 'all') { resetFilters(); fitAll(); }
     else if (k === 'prov') {
       if (S.prov) { S.prov = ''; S.isla = ''; setHash(''); fitAll(); }
