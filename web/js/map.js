@@ -85,15 +85,7 @@
       el.textContent = p.point_count_abbreviated;
       el.setAttribute('role', 'button');
       el.setAttribute('aria-label', TB.t ? TB.t('map.acercar', { n: n }) : n + ' sitios. Acercar');
-      el.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var src = map.getSource('r');
-        var go = function (z) { map.easeTo({ center: coords, zoom: Math.min((z || map.getZoom() + 2) + 0.3, 16), duration: 500 }); };
-        try {
-          var pr = src.getClusterExpansionZoom(p.cluster_id, function (err, z) { if (!err) go(z); });
-          if (pr && pr.then) pr.then(go, function () { go(); });
-        } catch (er) { go(); }
-      });
+      el.addEventListener('click', function (e) { e.stopPropagation(); abrirGrupo(p.cluster_id, coords); });
       m = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(coords);
     } else {
       el.className = 'mk mk-pt' + (p.prem ? ' prem k-' + p.k : '') + (p.imp ? ' imp' : '') + (opts.isFav && opts.isFav(p.id) ? ' fav' : '') + (p.id === selectedId ? ' sel' : '');
@@ -111,6 +103,62 @@
       m = new maplibregl.Marker({ element: el, anchor: 'center', offset: p.imp ? [0, -6] : [0, -20] }).setLngLat(coords);
     }
     return m;
+  }
+
+  // Un toque en un grupo: el mapa se acerca hasta ver todos sus sitios sueltos (revisión del 19/12: «muchos toques hasta
+  // que salen los iconos»). Si están muy repartidos, al menos hasta que el grupo se abre, como antes.
+  function promesa(fn) {   // MapLibre 5 devuelve una promesa; las versiones viejas usaban la función de vuelta
+    return new Promise(function (ok, ko) {
+      try { var r = fn(function (err, v) { if (err) ko(err); else ok(v); }); if (r && r.then) r.then(ok, ko); } catch (er) { ko(er); }
+    });
+  }
+  function abrirGrupo(id, coords) {
+    var src = map.getSource('r');
+    Promise.all([
+      promesa(function (cb) { return src.getClusterExpansionZoom(id, cb); }).catch(function () { return null; }),
+      promesa(function (cb) { return src.getClusterLeaves(id, 1000, 0, cb); }).catch(function () { return []; })
+    ]).then(function (v) {
+      var ze = Math.min((v[0] == null ? map.getZoom() + 2 : v[0]) + 0.3, 16), hojas = v[1] || [];
+      if (hojas.length) {
+        var b = [180, 90, -180, -90];
+        hojas.forEach(function (f) { var c = f.geometry.coordinates; b = [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[0]), Math.max(b[3], c[1])]; });
+        var cam = null;
+        try { cam = map.cameraForBounds([[b[0], b[1]], [b[2], b[3]]], { padding: pad(), maxZoom: 16 }); } catch (er) { cam = null; }
+        if (cam && cam.zoom > ze) return fitBbox(b, { maxZoom: 16 });
+      }
+      map.easeTo({ center: coords, zoom: ze, duration: 500 });
+    });
+  }
+
+  // Nombres junto a los pines al acercar (revisión del 19/12: «llegado un nivel, que salga el nombre junto al icono»).
+  // Se pintan en el mapa y no en los pines: así MapLibre quita los que se pisarían, y van por delante de los nombres del mapa
+  // base (calles, barrios). Solo con el mapa de calles, que es el que trae las letras.
+  var Z_NOMBRES = 13, CAPAS_NOMBRE = ['ri-nom', 'r-nom'];
+  function capaNombres(id, fuente, filtro, desplaza) {
+    var capa = { id: id, type: 'symbol', source: fuente, minzoom: Z_NOMBRES,
+      // Primero a la derecha del pin; si ahí no cabe (otro pin u otro nombre), a la izquierda, debajo o encima
+      layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': 12.5, 'text-justify': 'auto',
+        'text-variable-anchor-offset': desplaza, 'text-max-width': 9, 'text-line-height': 1.1, 'text-padding': 3 },
+      paint: { 'text-color': '#16213a', 'text-halo-color': 'rgba(255,255,255,0.95)', 'text-halo-width': 1.6, 'text-halo-blur': 0.4 } };
+    if (filtro) capa.filter = filtro;
+    map.addLayer(capa);
+    map.on('mouseenter', id, function () { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', id, function () { map.getCanvas().style.cursor = ''; });
+  }
+  // Los pines son de la página, no del mapa: para que ningún nombre (nuestro o del mapa base) quede debajo de uno, cada pin
+  // pone en el mapa un hueco invisible de su tamaño. Va por encima de los nombres, así que se coloca antes y los aparta.
+  function capaHueco(id, fuente, filtro, img, lado, dy) {
+    if (!map.hasImage(img)) map.addImage(img, { width: lado, height: lado, data: new Uint8Array(lado * lado * 4) });
+    var capa = { id: id, type: 'symbol', source: fuente, minzoom: Z_NOMBRES,
+      layout: { 'icon-image': img, 'icon-offset': [0, dy], 'icon-allow-overlap': true, 'icon-ignore-placement': false, 'icon-padding': 0 } };
+    if (filtro) capa.filter = filtro;
+    map.addLayer(capa);
+  }
+  // Tocar un nombre abre su ficha, igual que tocar el pin
+  function nombreEn(pt) {
+    if (!map.getLayer('r-nom')) return null;
+    var fs = map.queryRenderedFeatures([[pt.x - 4, pt.y - 4], [pt.x + 4, pt.y + 4]], { layers: CAPAS_NOMBRE });
+    return fs.length ? fs[0] : null;
   }
 
   function updateMarkers() {
@@ -320,11 +368,22 @@
           map.addLayer({ id: 'rb-hit', type: 'circle', source: 'rb', paint: { 'circle-radius': 1, 'circle-opacity': 0, 'circle-stroke-opacity': 0 } });
           map.addLayer({ id: 'r-hit', type: 'circle', source: 'r', paint: { 'circle-radius': 1, 'circle-opacity': 0, 'circle-stroke-opacity': 0 } });
           map.addLayer({ id: 'ri-hit', type: 'circle', source: 'ri', paint: { 'circle-radius': 1, 'circle-opacity': 0, 'circle-stroke-opacity': 0 } });
+          if (mode === 'tiles') {
+            // A la derecha de la cabeza del pin (32 px, 20 px por encima del punto) o del sello (36 px, 6 px por encima)
+            capaNombres('r-nom', 'r', ['!', ['has', 'point_count']], ['left', [1.65, -1.6], 'right', [-1.65, -1.6], 'top', [0, 0.35], 'bottom', [0, -3.3]]);
+            capaNombres('ri-nom', 'ri', null, ['left', [1.8, -0.5], 'right', [-1.8, -0.5], 'top', [0, 1.2], 'bottom', [0, -2.2]]);
+            capaHueco('r-hueco', 'r', ['!', ['has', 'point_count']], 'tb-hueco', 32, -20);
+            capaHueco('ri-hueco', 'ri', null, 'tb-hueco-s', 36, -6);
+          }
           pendingData = null;
           if (pendingBubbles) { setBubbles(pendingBubbles); pendingBubbles = null; }
           map.on('render', updateMarkers);
           map.on('render', updateBubbles);
-          map.on('click', function () { if (opts.onMapClick) opts.onMapClick(); });
+          map.on('click', function (e) {
+            var f = nombreEn(e.point);
+            if (f) { if (opts.onSelect) opts.onSelect(f.properties.id); return; }
+            if (opts.onMapClick) opts.onMapClick();
+          });
           ['dragstart', 'zoomstart'].forEach(function (ev) {
             map.on(ev, function (e) { if (e.originalEvent && opts.onUserMove) opts.onUserMove(); });
           });
