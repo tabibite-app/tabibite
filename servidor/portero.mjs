@@ -1422,9 +1422,129 @@ async function tarjetaSitio(request, env, ctx, id) {
   return new Response(html, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=600', 'X-Robots-Tag': 'noindex' } });
 }
 
+// ---------- Páginas propias: tabibite.com/madrid, /mallorca, /paradas-de-carretera (19/12/2026) ----------
+// Cada provincia, isla y lista especial tiene su dirección. A todo el mundo se le da la web de siempre (index.html),
+// pero con su título, su descripción y su tarjeta para X, WhatsApp, Telegram… (imagen en /og/<página>.png).
+// Para los buscadores va un resumen dentro de <noscript>: cuántos sitios hay y los imprescindibles. Nunca la lista
+// entera: la lista sigue saliendo solo por el portero, por partes.
+// Las provincias y las islas las carga servidor.mjs desde web/js/provinces.js (cargarPaginas); sin ellas, no hay páginas.
+let PAGINAS = null;
+const ALIAS_PAGINA = { carretera: 'paradas-de-carretera', 'paradas-carretera': 'paradas-de-carretera' };
+const LISTAS_PAGINA = { 'paradas-de-carretera': { key: 'carretera', nombre: 'Paradas de carretera' }, portugal: { key: 'portugal', nombre: 'Portugal' }, italia: { key: 'italia', nombre: 'Italia' } };
+function cargarPaginas(provincias, islas) {
+  const P = {};
+  (provincias || []).forEach(p => { if (p && p.code && p.name) P[TB.slug(p.name)] = { tipo: 'prov', code: p.code, nombre: p.name }; });
+  (islas || []).forEach(i => { if (i && i.k && i.prov && i.bbox) P[i.k] = { tipo: 'isla', k: i.k, prov: i.prov, nombre: i.name, bbox: i.bbox }; });
+  Object.keys(LISTAS_PAGINA).forEach(k => { P[k] = Object.assign({ tipo: 'lista' }, LISTAS_PAGINA[k]); });
+  PAGINAS = P;
+  return Object.keys(P).length;
+}
+// La web (index.html), leída del disco como mucho una vez por minuto: así un cambio de la web llega sin reiniciar
+let INDEX = { t: 0, html: '' };
+async function leerIndex(env) {
+  if (!env.LEER_WEB) return '';
+  if (INDEX.html && Date.now() - INDEX.t < 60000) return INDEX.html;
+  try { INDEX = { t: Date.now(), html: String(await env.LEER_WEB('index.html')) }; } catch (e) { console.error('index.html:', motivoError(e)); }
+  return INDEX.html;
+}
+const fmtNum = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+function enCaja(f, b) { return f.lat != null && f.lng != null && f.lng >= b[0] && f.lng <= b[2] && f.lat >= b[1] && f.lat <= b[3]; }
+// Lo que dice la página: cuántos sitios hay y sus imprescindibles (de la lista de España o de la lista especial)
+function datosPagina(m, info) {
+  const res = m.resumen || {};
+  let fichas = [], n = 0, probados = 0;
+  if (info.tipo === 'prov') {
+    const p = (res.provs || {})[info.code] || {};
+    n = p.n || 0; probados = p.probados || 0;
+    fichas = m.provincia(info.code).filter(f => (f.coleccion || 'espana') === 'espana');
+  } else if (info.tipo === 'isla') {
+    fichas = m.provincia(info.prov).filter(f => (f.coleccion || 'espana') === 'espana' && enCaja(f, info.bbox));
+    n = fichas.length; probados = fichas.filter(f => f.probado).length;
+  } else {
+    n = (res.colls || {})[info.key] || 0;
+    fichas = n ? m.coleccion(info.key) : [];
+    probados = fichas.filter(f => f.probado).length;
+  }
+  const imprescindibles = fichas.filter(f => f.imprescindible && !f.pendiente).slice(0, 12);
+  return { n, probados, imprescindibles };
+}
+function textosPagina(info, d) {
+  const lugar = info.nombre;
+  const titulo = info.tipo === 'lista' && info.key === 'carretera' ? 'Paradas de carretera: dónde parar a comer · TabiBite' : 'Dónde comer en ' + lugar + ' · TabiBite';
+  const cuantos = d.n === 1 ? '1 sitio' : fmtNum(d.n) + ' sitios';
+  let desc;
+  if (info.tipo === 'lista' && info.key === 'carretera') desc = cuantos + ' para parar a comer bien en la carretera, recomendados por gente con buen paladar.';
+  else desc = cuantos + ' en ' + lugar + ' recomendados por gente con buen paladar: bares, tabernas y restaurantes.';
+  if (!d.n) desc = 'Dónde comer en ' + lugar + ': la lista de @pbrionesmqz, recomendada por gente con buen paladar.';
+  else if (d.probados) desc += ' ' + fmtNum(d.probados) + ' probados por @pbrionesmqz.';
+  return { titulo, desc: desc.slice(0, 300), h1: info.tipo === 'lista' && info.key === 'carretera' ? 'Paradas de carretera' : 'Dónde comer en ' + lugar };
+}
+// Quita la cabecera de compartir de index.html (título, descripción, og:*, twitter:*, canónica) y pone la de la página
+function conCabecera(html, t, url, img, alt) {
+  const cab = '<title>' + escHtml(t.titulo) + '</title>\n' +
+    '<meta name="description" content="' + escHtml(t.desc) + '">\n' +
+    '<link rel="canonical" href="' + escHtml(url) + '">\n' +
+    '<meta property="og:type" content="website">\n<meta property="og:site_name" content="TabiBite">\n<meta property="og:locale" content="es_ES">\n' +
+    '<meta property="og:url" content="' + escHtml(url) + '">\n' +
+    '<meta property="og:title" content="' + escHtml(t.titulo) + '">\n' +
+    '<meta property="og:description" content="' + escHtml(t.desc) + '">\n' +
+    '<meta property="og:image" content="' + escHtml(img) + '">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n' +
+    '<meta property="og:image:alt" content="' + escHtml(alt) + '">\n' +
+    '<meta name="twitter:card" content="summary_large_image">\n' +
+    '<meta name="twitter:title" content="' + escHtml(t.titulo) + '">\n' +
+    '<meta name="twitter:description" content="' + escHtml(t.desc) + '">\n' +
+    '<meta name="twitter:image" content="' + escHtml(img) + '">\n';
+  let h = html
+    .replace(/<title>[\s\S]*?<\/title>\s*/i, '')
+    .replace(/<meta\s+(?:name|property)="(?:description|og:[^"]+|twitter:[^"]+)"[^>]*>\s*/gi, '')
+    .replace(/<link\s+rel="canonical"[^>]*>\s*/gi, '');
+  return h.replace(/<meta charset="utf-8">\s*/i, m => m + cab);
+}
+function resumenNoscript(t, d, base) {
+  let s = '<noscript><section class="seo"><h1>' + escHtml(t.h1) + '</h1><p>' + escHtml(t.desc) + '</p>';
+  if (d.imprescindibles.length) {
+    s += '<h2>Imprescindibles</h2><ul>' + d.imprescindibles.map(f => '<li><a href="' + escHtml(base + '/r/' + f.id) + '">' + escHtml(f.nombre) + '</a>' +
+      (f.localidad ? ' · ' + escHtml(f.localidad) : '') + '</li>').join('') + '</ul>';
+  }
+  return s + '<p><a href="' + escHtml(base + '/') + '">TabiBite · Dónde comer cuando viajas</a></p></section></noscript>';
+}
+async function paginaPropia(request, env, ctx, slug) {
+  const base = origenes(env)[0] || 'https://tabibite.com';
+  const ir = (destino, codigo) => new Response(null, { status: codigo || 302, headers: { 'Location': destino, 'Cache-Control': codigo === 301 ? 'public, max-age=86400' : 'no-store' } });
+  if (ALIAS_PAGINA[slug]) return ir('/' + ALIAS_PAGINA[slug], 301);
+  const info = PAGINAS && PAGINAS[slug];
+  if (!info) return ir('/');
+  const html = await leerIndex(env);
+  if (!html) return ir('/#' + (info.tipo === 'prov' ? 'p-' + slug : info.tipo === 'isla' ? 'i-' + slug : 'c-' + info.key));
+  let m;
+  try { m = await motor(env, ctx); if (lanzado(env)) m = TB.Datos.lanzamiento(m, { ocultas: listasPronto(env), newDays: +env.DIAS_NUEVO || 45 }); }
+  catch (e) { m = null; }
+  const d = m ? datosPagina(m, info) : { n: 0, probados: 0, imprescindibles: [] };
+  const t = textosPagina(info, d), url = base + '/' + slug, img = base + '/og/' + slug + '.png';
+  let out = conCabecera(html, t, url, img, t.h1 + ' · TabiBite');
+  out = out.replace(/<body([^>]*)>/i, (x) => x + '\n' + resumenNoscript(t, d, base));
+  const cab = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' };
+  if (!lanzado(env)) cab['X-Robots-Tag'] = 'noindex';   // beta: que Google no la indexe todavía (igual que la portada)
+  return new Response(out, { status: 200, headers: cab });
+}
+// Mapa del sitio para los buscadores: la portada y las páginas con algún sitio
+async function mapaDelSitio(env, ctx) {
+  const base = origenes(env)[0] || 'https://tabibite.com';
+  let m = null;
+  try { m = await motor(env, ctx); if (lanzado(env)) m = TB.Datos.lanzamiento(m, { ocultas: listasPronto(env), newDays: +env.DIAS_NUEVO || 45 }); } catch (e) { /* sin lista: solo la portada */ }
+  const fecha = m && m.resumen && m.resumen.gen ? String(m.resumen.gen).slice(0, 10) : '';
+  const urls = [base + '/'];
+  if (m && PAGINAS) Object.keys(PAGINAS).forEach(k => { if (datosPagina(m, PAGINAS[k]).n > 0) urls.push(base + '/' + k); });
+  const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    urls.map(u => '<url><loc>' + escHtml(u) + '</loc>' + (fecha ? '<lastmod>' + fecha + '</lastmod>' : '') + '</url>').join('\n') + '\n</urlset>\n';
+  return new Response(xml, { status: 200, headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
+}
+
 export default {
   // Pueblos y ciudades para «Cerca de…» (en el servidor propio lo carga servidor.mjs al arrancar; sin él, solo localidades de la lista)
   cargarLugares(texto) { return TB.Datos.cargarLugares(texto); },
+  // Provincias e islas para las páginas propias (tabibite.com/madrid…): las pasa servidor.mjs desde web/js/provinces.js
+  cargarPaginas(provincias, islas) { return cargarPaginas(provincias, islas); },
 
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -1440,6 +1560,17 @@ export default {
     if (url.pathname.startsWith('/r/')) {
       let id = ''; try { id = decodeURIComponent(url.pathname.slice(3).replace(/\/+$/, '')); } catch (e) { /* enlace roto */ }
       return tarjetaSitio(request, env, ctx, id);
+    }
+    if (url.pathname === '/sitemap.xml') return mapaDelSitio(env, ctx);
+    // Páginas propias: una sola palabra o palabras con guiones (tabibite.com/madrid, /santa-cruz-de-tenerife)
+    const pag = /^\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(url.pathname);
+    if (pag && !url.pathname.endsWith('/')) return paginaPropia(request, env, ctx, pag[1]);
+    // Escrita a mano (/Madrid, /málaga, /madrid/): se lleva a la dirección buena si es una página; si no, a la portada
+    const suelta = /^\/([^/.]{1,80})\/?$/.exec(url.pathname);
+    if (suelta) {
+      let sl = ''; try { sl = TB.slug(decodeURIComponent(suelta[1]).replace(/[-_]+/g, ' ')); } catch (e) { /* mal escrita */ }
+      sl = ALIAS_PAGINA[sl] || sl;
+      return new Response(null, { status: PAGINAS && PAGINAS[sl] ? 301 : 302, headers: { 'Location': PAGINAS && PAGINAS[sl] ? '/' + sl : '/', 'Cache-Control': 'no-store' } });
     }
     if (!url.pathname.startsWith('/v1/')) return new Response('Portero de la guía', { status: 404, headers: { 'X-Robots-Tag': 'noindex' } });
     // Solo responde a tu web: quien llame desde otro sitio o con un programa recibe un "no"

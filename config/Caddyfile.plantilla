@@ -42,6 +42,19 @@ __DOMINIO__ {
 			header_up X-Real-IP {remote_host}
 		}
 	}
+	# Páginas propias (tabibite.com/madrid, /mallorca, /paradas-de-carretera…) y mapa del sitio: el portero pone a la web
+	# de siempre el título y la tarjeta de cada página. Una sola palabra sin punto: los archivos (.js, .css, .png…) no entran.
+	@paginas path_regexp pagina ^/[^/.]+/?$
+	handle @paginas {
+		reverse_proxy 127.0.0.1:8787 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	handle /sitemap.xml {
+		reverse_proxy 127.0.0.1:8787 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
 
 	# Mapa propio: un solo archivo que el navegador pide por trozos
 	handle /mapa/zona.pmtiles {
@@ -54,7 +67,7 @@ __DOMINIO__ {
 	# La web
 	handle {
 		root * /opt/tabibite/web
-		@duradero path /vendor/* /fonts/* /icons/* /mapa/fuentes/* /mapa/sprites/*
+		@duradero path /vendor/* /fonts/* /icons/* /og/* /mapa/fuentes/* /mapa/sprites/*
 		header @duradero Cache-Control "public, max-age=604800"
 		@fresco path / /index.html /metricas.html /sw.js /manifest.webmanifest /js/* /css/* /mapa/estilo.json
 		header @fresco Cache-Control "no-cache"

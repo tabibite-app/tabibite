@@ -31,6 +31,9 @@ ROBOT = re.compile(
     r'google-apps-script|googleother|apis-google|feedfetcher|bingpreview|embedly|vkshare|mastodon|bluesky|iframely',
     re.I)
 INTERESA = ('"uri":"/v1/', '"uri":"/"', '"uri":"/?', '"uri":"/index.html')
+# Páginas propias (19/12): tabibite.com/madrid, /mallorca, /paradas-de-carretera… cuentan como la portada para saber de dónde llega la gente
+PAGINA = re.compile(r'"uri":"/[a-z0-9]+(?:-[a-z0-9]+)*(?:\?|")')
+RUTA_PAGINA = re.compile(r'^/[a-z0-9]+(?:-[a-z0-9]+)*$')
 
 
 def origen_de(texto):
@@ -73,7 +76,7 @@ def lineas():
             abrir = gzip.open if ruta.endswith('.gz') else open
             with abrir(ruta, 'rt', encoding='utf-8', errors='replace') as f:
                 for linea in f:
-                    if any(p in linea for p in INTERESA):
+                    if any(p in linea for p in INTERESA) or PAGINA.search(linea):
                         yield linea
         except OSError as e:
             print('No puedo leer', ruta, e, file=sys.stderr)
@@ -123,7 +126,7 @@ def calcular():
             D['disp'][tipo].add(quien)
             D['sist'][sistema].add(quien)
 
-        if ruta in ('/', '/index.html') and metodo == 'GET':
+        if metodo == 'GET' and (ruta in ('/', '/index.html') or (RUTA_PAGINA.match(ruta) and ruta not in ('/estado', '/sitemap'))):
             # Primera visita (luego la web sale de la copia del móvil): de dónde viene
             o = origen_de((q.get('ref') or q.get('utm_source') or [''])[0]) or (origen_de(urlsplit(ref).netloc) if ref else None)
             if o and quien not in D['origen']:

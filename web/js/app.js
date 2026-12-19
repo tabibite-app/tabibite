@@ -109,7 +109,54 @@
   function islasDe(code) { return (TB.ISLAS || []).filter(function (i) { return i.prov === code; }); }
   function islaActiva() { var i = S.isla ? islaDe(S.isla) : null; return i && i.prov === S.prov ? i : null; }
   function enIsla(r, i) { return r.lat != null && r.lng >= i.bbox[0] && r.lng <= i.bbox[2] && r.lat >= i.bbox[1] && r.lat <= i.bbox[3]; }
-  function setHash(h) { try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch (e) { /* marco sin historial */ } }
+  /* ---------- Direcciones propias (19/12/2026): tabibite.com/madrid, /mallorca, /paradas-de-carretera ----------
+     La provincia, la isla o la lista que se ve va en la dirección (sin «#»), para que al compartirla salga su tarjeta
+     (la pone el portero: título, descripción e imagen). Las fichas siguen con #r-…, y los enlaces de antes (#p-madrid)
+     pasan solos a la dirección nueva. Solo con el portero en esta misma web: en una copia local sigue todo con «#». */
+  var RUTA_INI = location.pathname;
+  var RUTAS = C.apiUrl === '/' && /^https?:$/.test(location.protocol) && !(function () { try { return window.self !== window.top; } catch (e) { return true; } })();
+  var SLUG_LISTA = { carretera: 'paradas-de-carretera', portugal: 'portugal', italia: 'italia' };
+  function rutaDeAmbito(h) {
+    if (!h) return '/';
+    if (h.indexOf('p-') === 0 || h.indexOf('i-') === 0) return '/' + h.slice(2);
+    if (h.indexOf('c-') === 0) return '/' + (SLUG_LISTA[h.slice(2)] || h.slice(2));
+    return '/';
+  }
+  function ambitoDeRuta(path) {
+    var sl = String(path || '').replace(/^\/+|\/+$/g, '');
+    try { sl = decodeURIComponent(sl); } catch (e) { return ''; }
+    if (!sl || /[\/.]/.test(sl)) return '';
+    if (provBySlug(sl)) return 'p-' + sl;
+    if (islaDe(sl)) return 'i-' + sl;
+    for (var k in SLUG_LISTA) if (SLUG_LISTA[k] === sl || k === sl) return 'c-' + k;
+    return '';
+  }
+  function setHash(h) {
+    try {
+      if (!RUTAS) { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); return; }
+      var ambito = /^[pci]-/.test(h) ? h : currentScopeHash();
+      history.replaceState(null, '', rutaDeAmbito(ambito) + location.search + (h && !/^[pci]-/.test(h) ? '#' + h : ''));
+    } catch (e) { /* marco sin historial */ }
+    pintarCompartirAmbito();
+  }
+  // Botón «Compartir» de la provincia, isla o lista que se está viendo (junto al número de sitios)
+  function pintarCompartirAmbito() { var b = $('#btnShareScope'); if (b) b.hidden = !(RUTAS && currentScopeHash()); }
+  function compartirAmbito() {
+    var h = currentScopeHash(); if (!h || !RUTAS) return;
+    var ruta = rutaDeAmbito(h), nombre = scopeName();
+    medir('compartir_lista', { s: ruta.slice(1) });
+    var d = { url: location.origin + ruta, title: nombre + ' · ' + C.appName,
+      text: S.coll === 'carretera' ? t('share.carretera') : t('share.ambito', { x: nombre }) };
+    var nativo = !!navigator.share && !enMarco(), tactil = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+    if (nativo && tactil) nativeShare(d).catch(function (e) { if (!e || e.name !== 'AbortError') openShareSheet(d, false); });
+    else openShareSheet(d, nativo);
+  }
+  function scopeName() {
+    var i = islaActiva(); if (i) return i.name;
+    if (S.prov) return pn(provByCode(S.prov));
+    if (S.coll) return collLabel(S.coll);
+    return C.appName;
+  }
   function currentScopeHash() {
     if (islaActiva()) return 'i-' + S.isla;
     if (S.prov) { var p = provByCode(S.prov); return p ? 'p-' + TB.slug(p.name) : ''; }
@@ -950,7 +997,7 @@
      tabibite.com/#g-<sitio>.<sitio>… Cada sitio va por su código fijo («~código») o, si se guardó antes, por su enlace entero.
      No se guarda nada en el servidor: el enlace lleva la lista. */
   function enlaceGuardados() {
-    var base = C.publicUrl || (/^https?:/.test(location.protocol) && !enMarco() ? location.origin + location.pathname : 'https://tabibite.com/');
+    var base = C.publicUrl || (/^https?:/.test(location.protocol) && !enMarco() ? location.origin + (RUTAS ? '/' : location.pathname) : 'https://tabibite.com/');
     return base + '#g-' + Array.from(S.favs).slice(0, 300).map(function (id) {
       var j = id.lastIndexOf('--'); return encodeURIComponent(j > 0 ? '~' + id.slice(j + 2, j + 10) : id);
     }).join('.');
@@ -1571,10 +1618,19 @@
       openDetail(h.slice(2), { fly: true, modo: 'full' });   // quien abre un enlace viene a por ese sitio: ficha completa
       return true;
     }
+    return abrirAmbito(h, first);
+  }
+  function abrirAmbito(h, first) {
     if (h.indexOf('p-') === 0) { var p = provBySlug(h.slice(2)); if (p) { selectProv(p.code, { instant: first }); return true; } }
     if (h.indexOf('i-') === 0) { var is = islaDe(h.slice(2)); if (is) { selectProv(is.prov, { instant: first, isla: is.k }); return true; } }
     if (h.indexOf('c-') === 0 && TB.COLLECTIONS[h.slice(2)] && counts().coll[h.slice(2)]) { selectColl(h.slice(2), { instant: first }); return true; }
     return false;
+  }
+  // Al abrir tabibite.com/madrid: la provincia de la dirección (si el enlace trae además una ficha, manda la ficha)
+  function handleRuta(first) {
+    if (!RUTAS || /^#?r-/.test(location.hash)) return false;
+    var h = ambitoDeRuta(RUTA_INI);
+    return h ? abrirAmbito(h, first) : false;
   }
 
   /* ---------- Eventos ---------- */
@@ -1648,6 +1704,7 @@
     });
     $('#dFav').addEventListener('click', function () { if (S.selected) toggleFav(S.selected); });
     $('#dShare').addEventListener('click', shareSelected);
+    $('#btnShareScope').addEventListener('click', compartirAmbito);
     $('#dMaps').addEventListener('click', function () { medir('maps', { s: S.selected }); });
     $('#dWeb').addEventListener('click', function () { medir('web', { s: S.selected }); });
     window.addEventListener('appinstalled', function () { medir('instalar'); });
@@ -1781,7 +1838,8 @@
     Promise.all([mapP, dataP]).then(function () {
       if (!S.summary) return;
       if (S.summary.lanzado) setTimeout(migrarFavs, 4000);
-      var routed = handleHash(true);
+      var porRuta = handleRuta(true);
+      var routed = handleHash(true) || porRuta;
       if (!routed || /^#?r-/.test(location.hash)) applyFilters();
       if (!routed) updatePills();
       autoLocate(routed);

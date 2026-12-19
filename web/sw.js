@@ -1,6 +1,6 @@
 /* TabiBite — service worker: la app abre sin conexión y guarda la última lista descargada.
    Sube VERSION cada vez que publiques cambios en el código para que los móviles se actualicen. */
-var VERSION = 'tb-v68';
+var VERSION = 'tb-v69';
 var SHELL = [
   './', 'index.html', 'css/app.css', 'js/config.js', 'js/provinces.js', 'js/core.js', 'js/datos.js', 'js/i18n.js', 'js/store.js', 'js/map.js', 'js/app.js',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'vendor/pmtiles.js', 'data/basemap.json',
@@ -51,6 +51,13 @@ self.addEventListener('fetch', function (e) {
     e.respondWith(networkFirst(req, 'tb-tiles'));
     return;
   }
+  // Páginas propias (tabibite.com/madrid…): del servidor, que pone su título y su tarjeta; sin conexión, la app de la copia
+  if (req.mode === 'navigate' && url.origin === self.location.origin && /^\/[^\/.]+\/?$/.test(url.pathname)) {
+    e.respondWith(fetch(req).catch(function () { return caches.match('./').then(function (r) { return r || caches.match('index.html'); }); }));
+    return;
+  }
+  // Mapa del sitio y robots: siempre del servidor
+  if (url.origin === self.location.origin && (url.pathname === '/sitemap.xml' || url.pathname === '/robots.txt')) return;
   // Archivos de la app: caché primero
   if (url.origin === self.location.origin) {
     e.respondWith(caches.match(req, { ignoreSearch: true }).then(function (hit) { return hit || networkFirst(req, VERSION); }));

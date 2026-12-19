@@ -9,6 +9,7 @@ import http from 'node:http';
 import cluster from 'node:cluster';
 import os from 'node:os';
 import fs from 'node:fs/promises';
+import vm from 'node:vm';
 import portero from './portero.mjs';
 import { KVDisco } from './kv.mjs';
 import { claveIP, origenDe } from './util.mjs';
@@ -26,7 +27,9 @@ const env = {
   LIM_PROVINCIAS: parte(E.LIM_PROVINCIAS, 90), LIM_BUSCAR: parte(E.LIM_BUSCAR, 900), LIM_FICHAS: parte(E.LIM_FICHAS, 900), LIM_AVISOS: parte(E.LIM_AVISOS, 8),
   LISTA: new KVDisco(DATOS + '/lista'),
   // Lanzamiento: la fecha y las listas «Muy pronto» van en portero.mjs; aquí solo si se quieren cambiar sin tocar el código
-  LANZAMIENTO: E.LANZAMIENTO, PRONTO: E.PRONTO
+  LANZAMIENTO: E.LANZAMIENTO, PRONTO: E.PRONTO,
+  // Páginas propias (tabibite.com/madrid…): el portero pone su cabecera a la web de siempre, que lee de aquí
+  LEER_WEB: nombre => nombre === 'index.html' ? fs.readFile(new URL('../web/index.html', import.meta.url), 'utf8') : Promise.reject(new Error('no'))
 };
 if (!env.HOJA_URL || !env.ORIGENES) { console.error('Faltan HOJA_URL u ORIGENES en /etc/tabibite/tabibite.env'); process.exit(1); }
 const permitidos = String(env.ORIGENES).split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean);
@@ -249,6 +252,12 @@ if (process.argv.includes('--copiar-una-vez')) {
 } else {
   // Pueblos y ciudades (GeoNames, CC BY 4.0) para «Cerca de…»: si faltara el archivo, la web sigue igual sin esa parte
   fs.readFile(new URL('./lugares.tsv', import.meta.url), 'utf8').then(t => portero.cargarLugares(t), e => console.error('lugares:', e.message));
+  // Provincias e islas de la web para las páginas propias (tabibite.com/madrid, /mallorca…). Es nuestro propio archivo.
+  fs.readFile(new URL('../web/js/provinces.js', import.meta.url), 'utf8').then(t => {
+    const caja = {}; caja.window = caja; vm.runInNewContext(t, caja, { timeout: 2000 });
+    const n = portero.cargarPaginas(caja.TB && caja.TB.PROVINCES, caja.TB && caja.TB.ISLAS);
+    if (PROCESOS === 1 || cluster.worker && cluster.worker.id === 1) console.log('páginas propias: ' + n);
+  }, e => console.error('provincias:', e.message));
   servidor.listen(PUERTO, '127.0.0.1', () => { if (PROCESOS === 1) console.log('TabiBite escuchando en 127.0.0.1:' + PUERTO); });
   if (PROCESOS === 1) { copiar(); setInterval(copiar, 10 * 60 * 1000); setTimeout(enviarEnlaceMetricas, 20000); }
   const parar = () => servidor.close(() => process.exit(0));
