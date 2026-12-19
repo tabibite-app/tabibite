@@ -223,12 +223,27 @@
     });
   }
   function bubbles() {
-    var provs = S.summary ? S.summary.provs : {}, out = [];
+    var provs = S.summary ? S.summary.provs : {}, cuenta = contarPorProv(), out = [];
     TB.PROVINCES.forEach(function (p) {
-      var s = provs[p.code];
-      if (s && s.n) out.push({ code: p.code, name: pn(p), n: s.n, lng: p.center[0], lat: p.center[1], label: t('bubble', { n: TB.fmtInt(s.n), p: pn(p) }) });
+      var s = provs[p.code], n = s ? (cuenta ? cuenta(s) : s.n) : 0;
+      if (n) out.push({ code: p.code, name: pn(p), n: n, lng: p.center[0], lat: p.center[1], label: t('bubble', { n: TB.fmtInt(n), p: pn(p) }) });
     });
     return out;
+  }
+  // Con un solo filtro (una guía, imprescindibles, probados, novedades, una cocina o precios) y sin texto, el resumen ya dice
+  // cuántos hay en cada provincia: viendo España entera salen burbujas con ese número en vez de solo los 60 primeros (19/12).
+  // Con varios filtros a la vez no se puede contar sin pedírselo al servidor: devuelve null y el mapa enseña los sitios.
+  function contarPorProv() {
+    if (S.q || S.scope !== 'buscar') return null;
+    var f = [];
+    if (S.guia) f.push(function (s) { return (s.guias || {})[S.guia] || 0; });
+    if (S.onlyImp) f.push(function (s) { return s.imprescindibles || 0; });
+    if (S.onlyTried) f.push(function (s) { return s.probados || 0; });
+    if (S.onlyNew) f.push(function (s) { return s.nuevos || 0; });
+    if (S.cats.length > 1) return null;
+    if (S.cats.length) f.push(function (s) { return (s.cats || {})[S.cats[0]] || 0; });
+    if (S.prices.length) f.push(function (s) { return S.prices.reduce(function (a, v) { return a + ((s.precios || {})[v] || 0); }, 0); });
+    return f.length === 1 ? f[0] : null;
   }
 
   /* ---------- Filtros y orden ---------- */
@@ -341,14 +356,14 @@
   // Qué pinta el mapa: las burbujas de las provincias (inicio, o «cerca de ti» viendo España entera) o los sitios.
   // Con la ubicación solo llegan los 60 más cercanos: al alejar, sin burbujas, España se quedaba vacía con un «60».
   var Z_PAIS = 6.8, capa = '';
-  function quiereBurbujas() { return S.scope === 'inicio' || (S.scope === 'cerca' && TB.Map.getZoom() < Z_PAIS); }
+  function quiereBurbujas() { return S.scope === 'inicio' || ((S.scope === 'cerca' || (S.scope === 'buscar' && contarPorProv())) && TB.Map.getZoom() < Z_PAIS); }
   function pintarMapa() {
     if (!S.mapReady) return;
     if (quiereBurbujas()) { TB.Map.setBubbles(bubbles()); capa = 'burbujas'; }
     else { TB.Map.setData(S.results.map(function (x) { return x.r; })); capa = 'sitios'; }
   }
   function cambiaCapa() {
-    if (!S.mapReady || S.scope !== 'cerca') return;
+    if (!S.mapReady || (S.scope !== 'cerca' && S.scope !== 'buscar')) return;
     if ((quiereBurbujas() ? 'burbujas' : 'sitios') !== capa) pintarMapa();
   }
   // Sin búsqueda ni ubicación, primero los imprescindibles y luego los mejor documentados: probados, nuevos, con "qué pedir", con tipo de cocina.
@@ -449,7 +464,7 @@
         TB.Map.fitBbox(boundsOfResults(0, i ? i.bbox : null) || (i ? i.bbox : p.bbox));
       });
     }
-    else if (k === 'imp') S.onlyImp = !S.onlyImp;
+    else if (k === 'imp') { S.onlyImp = !S.onlyImp; hideWelcome(); return applyFilters().then(function (res) { if (res) encuadrarFiltro(); }); }
     else if (k === 'bbox') S.bbox = null;
     hideWelcome();
     $('#sort').value = S.sort;
@@ -1162,7 +1177,7 @@
     $('#sort').value = S.sort;
     renderFiltros();
     var r = applyFilters();
-    if (r && r.then) r.then(function () { if (!$('#filtrosModal').hidden) renderFiltros(); });
+    if (r && r.then) r.then(function (res) { if (!$('#filtrosModal').hidden) renderFiltros(); if (res) encuadrarFiltro(); });
   }
   function openProvModal() {
     var c = counts();
@@ -1217,6 +1232,16 @@
     return b;
   }
   function fitAll() { if (S.mapReady) TB.Map.fitBbox(TB.Map.SPAIN); }
+  // Al cambiar un filtro sin provincia ni lista elegida, el mapa va adonde están los resultados (Pablo, 19/12: con «Bib Gourmand»
+  // el mapa se quedaba en su barrio, vacío). Con la ubicación: tú y lo más cercano que cumple el filtro. Sin ella: España con
+  // cuántos hay en cada provincia o, si eso no se puede contar, donde caen los resultados.
+  function encuadrarFiltro() {
+    if (!S.mapReady || S.q || (S.scope !== 'buscar' && S.scope !== 'cerca')) return;
+    if (S.user) return fitNear({ auto: true, lejos: true });
+    if (S.scope !== 'buscar') return;
+    if (contarPorProv()) return fitAll();
+    var b = boundsOfResults(0, TB.Map.SPAIN); if (b) TB.Map.fitBbox(b);
+  }
 
   /* ---------- Modales ---------- */
   function openModal(sel) { closeModals(); $(sel).hidden = false; }
@@ -1364,10 +1389,10 @@
   }
   function fitNear(o) {
       if (!S.user) return;
-      var near = S.results.filter(function (x) { return x.d != null && !x.cerca; }).slice(0, 6);
+      var near = S.results.filter(function (x) { return x.d != null && !x.cerca; }).sort(function (a, b) { return a.d - b.d; }).slice(0, 6);
       var b = [S.user.lng, S.user.lat, S.user.lng, S.user.lat];
-      near.filter(function (x, i) { return i < 3 || x.d < 3; }).forEach(function (x) {
-        if (x.d > 60) return;
+      near.filter(function (x, i) { return i < 3 || x.d < 3; }).forEach(function (x, i) {
+        if (x.d > (o.lejos && i === 0 ? 400 : 60)) return;   // con un filtro, el más cercano aunque esté lejos
         b = [Math.min(b[0], x.r.lng), Math.min(b[1], x.r.lat), Math.max(b[2], x.r.lng), Math.max(b[3], x.r.lat)];
       });
       if (b[2] - b[0] < 0.01) { b[0] -= 0.02; b[1] -= 0.015; b[2] += 0.02; b[3] += 0.015; }
