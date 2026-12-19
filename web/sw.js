@@ -1,6 +1,6 @@
 /* TabiBite — service worker: la app abre sin conexión y guarda la última lista descargada.
    Sube VERSION cada vez que publiques cambios en el código para que los móviles se actualicen. */
-var VERSION = 'tb-v72';
+var VERSION = 'tb-v73';
 var SHELL = [
   './', 'index.html', 'css/app.css', 'js/config.js', 'js/provinces.js', 'js/core.js', 'js/datos.js', 'js/i18n.js', 'js/store.js', 'js/map.js', 'js/app.js',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'vendor/pmtiles.js', 'data/basemap.json',
@@ -42,7 +42,7 @@ self.addEventListener('fetch', function (e) {
   }
   // Mapa propio: el archivo de teselas se pide por trozos y lo gestiona el navegador (no se guarda aquí)
   if (url.origin === self.location.origin && /\.pmtiles$/.test(url.pathname)) return;
-  // Ficha compartida (/r/…): la contesta el servidor (lleva a la ficha); nunca de la copia
+  // Ficha compartida (/r/…): la contesta el servidor (la página del sitio con reseña, o lleva a la ficha); nunca de la copia
   if (url.origin === self.location.origin && url.pathname.indexOf('/r/') === 0) return;
   // Estado del servidor: siempre en vivo
   if (url.origin === self.location.origin && url.pathname === '/estado') return;

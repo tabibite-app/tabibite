@@ -34,7 +34,7 @@
     var p = new URLSearchParams(location.search), ref = '';
     try { if (document.referrer) { var h = new URL(document.referrer).hostname; if (h !== location.hostname) ref = h; } } catch (e) { /* sin origen */ }
     var app = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
-    medir('abrir', { m: app ? 'app' : 'web', r: p.get('ref') || p.get('utm_source') || '', o: ref });
+    medir('abrir', { m: app ? 'app' : 'web', r: p.get('ref') || p.get('utm_source') || (RUTA_FICHA ? 'enlace' : ''), o: ref });
   }
   var toastT;
   function toast(msg) {
@@ -116,6 +116,20 @@
   var RUTA_INI = location.pathname;
   var RUTAS = C.apiUrl === '/' && /^https?:$/.test(location.protocol) && !(function () { try { return window.self !== window.top; } catch (e) { return true; } })();
   var SLUG_LISTA = { carretera: 'paradas-de-carretera', portugal: 'portugal', italia: 'italia' };
+  /* Sitios con reseña (20/12/2026): tienen su propia página, tabibite.com/r/<id> (la pone el portero con su título, su tarjeta y
+     su reseña para los buscadores). Al abrir su ficha la dirección pasa a /r/<id>; al cerrarla vuelve a la provincia o a la portada.
+     Como /r/<id> tiene dos tramos, en ese modo los archivos de la web se piden siempre desde la raíz («/mapa/…»). */
+  var RUTA_FICHA = '';
+  if (RUTAS) {
+    var mf = /^\/r\/([^\/]+)\/?$/.exec(RUTA_INI);
+    if (mf) { try { RUTA_FICHA = decodeURIComponent(mf[1]); } catch (e) { RUTA_FICHA = ''; } }
+    ['localCsvUrl', 'mapStyleUrl', 'mapTilesUrl', 'basemapLiteUrl'].forEach(function (k) {
+      if (C[k] && !/^(\/|[a-z][a-z0-9+.-]*:)/i.test(C[k])) C[k] = '/' + C[k];
+    });
+  }
+  var LISTAS_PUBLICAS = ['espana', 'carretera', 'portugal', 'italia'];
+  function listaPublica(c) { c = c || 'espana'; return LISTAS_PUBLICAS.indexOf(c) >= 0 && (C.pronto || []).indexOf(c) < 0; }
+  function conPagina(r) { return !!(r && r.resena && r.resena.t && !r.pendiente && listaPublica(r.coleccion)); }
   function rutaDeAmbito(h) {
     if (!h) return '/';
     if (h.indexOf('p-') === 0 || h.indexOf('i-') === 0) return '/' + h.slice(2);
@@ -134,6 +148,10 @@
   function setHash(h) {
     try {
       if (!RUTAS) { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); return; }
+      if (h && h.indexOf('r-') === 0 && conPagina(S.byId[h.slice(2)])) {
+        history.replaceState(null, '', '/r/' + encodeURIComponent(h.slice(2)) + location.search);
+        pintarCompartirAmbito(); return;
+      }
       var ambito = /^[pci]-/.test(h) ? h : currentScopeHash();
       history.replaceState(null, '', rutaDeAmbito(ambito) + location.search + (h && !/^[pci]-/.test(h) ? '#' + h : ''));
     } catch (e) { /* marco sin historial */ }
@@ -999,9 +1017,9 @@
   // Los sitios públicos van como tabibite.com/r/<id>: así WhatsApp, X… enseñan la tarjeta de ese sitio (la pone el servidor).
   // Los pendientes y los de listas Plus siguen con #r- (su tarjeta es la general: el enlace no destapa nada).
   function shareInfo(r) {
-    var base = C.publicUrl || (/^https?:/.test(location.protocol) && !enMarco() ? location.origin + location.pathname : '');
-    var conTarjeta = base && !r.pendiente && (!r.coleccion || r.coleccion === 'espana') && C.apiUrl === '/';   // solo con el portero en esta misma web
-    var url = !base ? r.urlMaps : conTarjeta ? base.replace(/\/[^\/]*$/, '') + '/r/' + encodeURIComponent(r.id) : base + '#r-' + r.id;
+    var base = C.publicUrl || (/^https?:/.test(location.protocol) && !enMarco() ? location.origin + (RUTAS ? '/' : location.pathname) : '');
+    var conTarjeta = base && !r.pendiente && listaPublica(r.coleccion) && C.apiUrl === '/';   // solo con el portero en esta misma web
+    var url = !base ? r.urlMaps : conTarjeta ? new URL('/r/' + encodeURIComponent(r.id), base).href : base + '#r-' + r.id;
     return { url: url, text: t('shareText', { name: r.nombre, where: whereText(r) }), title: r.nombre };
   }
   function copyText(s) {
@@ -1507,7 +1525,7 @@
   /* ---------- Idioma ---------- */
   function renderTexts() {
     TB.applyStatic();
-    ['#footLegal', '#aboutLegal'].forEach(function (id) { var l = $(id); if (l) l.href = TB.lang === 'en' ? 'legal.html#en' : 'legal.html'; });
+    ['#footLegal', '#aboutLegal'].forEach(function (id) { var l = $(id); if (l) l.href = (RUTAS ? '/' : '') + (TB.lang === 'en' ? 'legal.html#en' : 'legal.html'); });
     var ap = $('#aboutPremios'), gu = C.guias || {};
     if (ap) { ap.textContent = gu.michelin ? t('about.premios', { m: gu.michelin, r: gu.repsol }) : ''; ap.hidden = !gu.michelin; }
     var bn = $('#brandName'), nm = C.appName || '', m = nm.match(/^(.+?)([A-Z][a-z]+)$/);
@@ -1601,7 +1619,7 @@
     }
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
       try {
-        navigator.serviceWorker.register('sw.js').then(function (reg) {
+        navigator.serviceWorker.register(RUTAS ? '/sw.js' : 'sw.js').then(function (reg) {
           // Una pestaña que se queda abierta horas no se enteraba de las versiones nuevas: se pregunta al volver a ella
           // y cada 30 minutos (como mucho una vez cada 10 minutos)
           var ultima = Date.now(), mirar = function () { if (Date.now() - ultima < 6e5) return; ultima = Date.now(); reg.update().catch(function () {}); };
@@ -1684,6 +1702,11 @@
   // Al abrir tabibite.com/madrid: la provincia de la dirección (si el enlace trae además una ficha, manda la ficha)
   function handleRuta(first) {
     if (!RUTAS || /^#?r-/.test(location.hash)) return false;
+    if (RUTA_FICHA) {   // tabibite.com/r/<id>: quien abre el enlace viene a por ese sitio, ficha completa
+      if (!isDesktop()) setView('map');
+      openDetail(RUTA_FICHA, { fly: true, modo: 'full' });
+      return true;
+    }
     var h = ambitoDeRuta(RUTA_INI);
     return h ? abrirAmbito(h, first) : false;
   }
@@ -1895,7 +1918,7 @@
       if (S.summary.lanzado) setTimeout(migrarFavs, 4000);
       var porRuta = handleRuta(true);
       var routed = handleHash(true) || porRuta;
-      if (!routed || /^#?r-/.test(location.hash)) applyFilters();
+      if (!routed || /^#?r-/.test(location.hash) || RUTA_FICHA) applyFilters();
       if (!routed) updatePills();
       autoLocate(routed);
     });

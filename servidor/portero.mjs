@@ -1392,19 +1392,25 @@ function textosTarjeta(r) {
 }
 async function tarjetaSitio(request, env, ctx, id) {
   const base = origenes(env)[0] || 'https://tabibite.com';
-  const ir = destino => new Response(null, { status: 302, headers: { 'Location': destino, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
+  const ir = (destino, codigo) => new Response(null, { status: codigo || 302, headers: { 'Location': destino, 'Cache-Control': codigo === 301 ? 'public, max-age=3600' : 'no-store', 'X-Robots-Tag': 'noindex' } });
   if (!/^[a-z0-9ñ-]{1,90}$/.test(id)) return ir('/');
   const robot = ROBOT.test(request.headers.get('User-Agent') || '');
-  // Las personas van directas a la ficha (la web la busca sola, también si el sitio ha cambiado de nombre)
-  if (!robot) return ir('/?ref=enlace#r-' + id);
   const ip = request.headers.get('CF-Connecting-IP') || 'local';
-  if (dentroDelLimite(ip, 'tarjeta', 600)) return ir('/');
+  // Las personas van a la ficha dentro de la web (la web la busca sola, también si el sitio ha cambiado de nombre).
+  // Desde el 20/12/2026, los sitios con reseña tienen aquí su propia página (paginaSitio): se mira primero si es uno de ellos.
+  const aLaFicha = () => ir('/?ref=enlace#r-' + id);
+  if (dentroDelLimite(ip, robot ? 'tarjeta' : 'pagina_sitio', 600)) return robot ? ir('/') : aLaFicha();
   let m;
   try { m = await motor(env, ctx); if (lanzado(env)) m = TB.Datos.lanzamiento(m, { ocultas: listasPronto(env), newDays: +env.DIAS_NUEVO || 45 }); }
-  catch (e) { return ir('/'); }
+  catch (e) { return robot ? ir('/') : aLaFicha(); }
   const r = m.sitio(id);
-  if (!r || r.pendiente || (r.coleccion && r.coleccion !== 'espana')) return ir('/');
-  const t = textosTarjeta(r), url = base + '/r/' + r.id, img = base + '/icons/og.png';
+  if (r && conPagina(r, env)) {
+    if (r.id !== id) return ir('/r/' + encodeURIComponent(r.id), 301);   // enlace de antes o nombre cambiado: a su dirección de ahora
+    return paginaSitio(env, m, r, base);
+  }
+  if (!robot) return aLaFicha();
+  if (!r || !sitioPublico(r, env)) return ir('/');
+  const t = textosTarjeta(r), url = base + '/r/' + r.id, img = imagenSitio(r, base);
   const html = '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
     '<title>' + escHtml(t.titulo) + ' · TabiBite</title>' +
     '<meta name="description" content="' + escHtml(t.desc) + '">' +
@@ -1450,7 +1456,7 @@ async function leerIndex(env) {
 const fmtNum = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 function enCaja(f, b) { return f.lat != null && f.lng != null && f.lng >= b[0] && f.lng <= b[2] && f.lat >= b[1] && f.lat <= b[3]; }
 // Lo que dice la página: cuántos sitios hay y sus imprescindibles (de la lista de España o de la lista especial)
-function datosPagina(m, info) {
+function datosPagina(m, info, env) {
   const res = m.resumen || {};
   let fichas = [], n = 0, probados = 0;
   if (info.tipo === 'prov') {
@@ -1466,7 +1472,10 @@ function datosPagina(m, info) {
     probados = fichas.filter(f => f.probado).length;
   }
   const imprescindibles = fichas.filter(f => f.imprescindible && !f.pendiente).slice(0, 12);
-  return { n, probados, imprescindibles };
+  // Los que tienen reseña de Pablo (y su página /r/…): enlazados desde aquí para que los buscadores los encuentren
+  const ya = new Set(imprescindibles.map(f => f.id));
+  const conResena = env ? fichas.filter(f => !ya.has(f.id) && conPagina(f, env)).slice(0, 300) : [];
+  return { n, probados, imprescindibles, conResena };
 }
 function textosPagina(info, d) {
   const lugar = info.nombre;
@@ -1506,6 +1515,10 @@ function resumenNoscript(t, d, base) {
     s += '<h2>Imprescindibles</h2><ul>' + d.imprescindibles.map(f => '<li><a href="' + escHtml(base + '/r/' + f.id) + '">' + escHtml(f.nombre) + '</a>' +
       (f.localidad ? ' · ' + escHtml(f.localidad) : '') + '</li>').join('') + '</ul>';
   }
+  if (d.conResena && d.conResena.length) {
+    s += '<h2>Con reseña de @pbrionesmqz</h2><ul>' + d.conResena.map(f => '<li><a href="' + escHtml(base + '/r/' + encodeURIComponent(f.id)) + '">' + escHtml(f.nombre) + '</a>' +
+      (f.localidad ? ' · ' + escHtml(f.localidad) : '') + '</li>').join('') + '</ul>';
+  }
   return s + '<p><a href="' + escHtml(base + '/') + '">TabiBite · Dónde comer cuando viajas</a></p></section></noscript>';
 }
 async function paginaPropia(request, env, ctx, slug) {
@@ -1519,7 +1532,7 @@ async function paginaPropia(request, env, ctx, slug) {
   let m;
   try { m = await motor(env, ctx); if (lanzado(env)) m = TB.Datos.lanzamiento(m, { ocultas: listasPronto(env), newDays: +env.DIAS_NUEVO || 45 }); }
   catch (e) { m = null; }
-  const d = m ? datosPagina(m, info) : { n: 0, probados: 0, imprescindibles: [] };
+  const d = m ? datosPagina(m, info, env) : { n: 0, probados: 0, imprescindibles: [], conResena: [] };
   const t = textosPagina(info, d), url = base + '/' + slug, img = base + '/og/' + slug + '.png';
   let out = conCabecera(html, t, url, img, t.h1 + ' · TabiBite');
   out = out.replace(/<body([^>]*)>/i, (x) => x + '\n' + resumenNoscript(t, d, base));
@@ -1527,7 +1540,141 @@ async function paginaPropia(request, env, ctx, slug) {
   if (!lanzado(env)) cab['X-Robots-Tag'] = 'noindex';   // beta: que Google no la indexe todavía (igual que la portada)
   return new Response(out, { status: 200, headers: cab });
 }
-// Mapa del sitio para los buscadores: la portada y las páginas con algún sitio
+// ---------- Páginas de los sitios con reseña: tabibite.com/r/<id> (20/12/2026) ----------
+// Los sitios que Pablo ha reseñado (unos 390) tienen su propia página: la web de siempre con la ficha abierta, y para
+// X, WhatsApp y los buscadores su título, su descripción (lo que más le gustó y el principio de la reseña), la imagen
+// de su provincia, los datos del restaurante para Google (JSON-LD) y la reseña entera en <noscript>.
+// El resto de sitios siguen como antes: tarjeta para los lectores de enlaces y, para las personas, la ficha con #r-.
+// Nunca un pendiente ni un sitio de una lista que no se ve: el enlace no destapa nada.
+const LISTAS_PUBLICAS = ['espana', 'carretera', 'portugal', 'italia'];
+function sitioPublico(r, env) {
+  const c = r.coleccion || 'espana';
+  return !r.pendiente && LISTAS_PUBLICAS.includes(c) && !listasPronto(env).includes(c);
+}
+function conPagina(r, env) { return !!(r && r.resena && r.resena.t && sitioPublico(r, env)); }
+// Página propia de la provincia o la lista del sitio (madrid, paradas-de-carretera…): su imagen y el enlace «Más sitios en…»
+function paginaDe(r) {
+  const c = r.coleccion || 'espana';
+  if (c !== 'espana') return Object.keys(LISTAS_PAGINA).find(k => LISTAS_PAGINA[k].key === c) || '';
+  return PAGINAS ? Object.keys(PAGINAS).find(k => PAGINAS[k].tipo === 'prov' && PAGINAS[k].code === r.provCode) || '' : '';
+}
+function imagenSitio(r, base) { const sl = paginaDe(r); return base + (sl ? '/og/' + sl + '.png' : '/icons/og.png'); }
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function mesAnio(f) { const m = /^(\d{4})-(\d{2})/.exec(String(f || '')); return m && +m[2] >= 1 && +m[2] <= 12 ? MESES[+m[2] - 1] + ' de ' + m[1] : ''; }
+function lugarSitio(r) {
+  const sitio = [r.zona, r.localidad].filter(Boolean).join(', ');
+  const prov = r.provincia && r.provincia !== r.localidad ? r.provincia : '';
+  return sitio && prov ? sitio + ' (' + prov + ')' : (sitio || prov);
+}
+// Texto de la reseña sin enlaces. Si empieza con la cabecera de siempre («“NOMBRE” (dirección)»), el extracto va sin ella.
+function textoResena(t) { return String(t || '').replace(/https?:\/\/\S+/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(); }
+function extractoResena(t, max) {
+  // Párrafos sin las líneas que son solo una fecha («20.2.23»); fuera la cabecera «“NOMBRE” (dirección)» si va la primera
+  let partes = textoResena(t).split(/\n\s*\n/)
+    .map(p => p.split('\n').filter(l => !/^\s*\d{1,2}[.\/]\d{1,2}[.\/]\d{2,4}\s*$/.test(l)).join(' ').trim()).filter(Boolean);
+  if (partes.length && partes[0].length < 160 && /^[“"«]/.test(partes[0])) partes = partes.slice(1);
+  const s = partes.join(' ').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  // Frases enteras mientras quepan (una inicial como «S. Simón» no corta la frase). La última del archivo de X puede venir
+  // cortada («…»): si hay otra antes, se deja fuera.
+  const frases = s.split(/(?<=[^\s.]{2}[.!?…])\s+|(?<=[!?…])\s+/);
+  let out = '';
+  for (const f of frases) {
+    const x = f.trim(); if (!x) continue;
+    if ((out ? out.length + 1 : 0) + x.length > max) break;
+    if (/…$/.test(x) && out) break;
+    out += (out ? ' ' : '') + x;
+  }
+  if (out) return out;
+  const corte = s.slice(0, max - 1), k = corte.lastIndexOf(' ');
+  return (k > max * 0.6 ? corte.slice(0, k) : corte).replace(/[\s,.;:–-]+$/, '') + '…';
+}
+const PRECIO_TXT = { 1: '€', 2: '€€', 3: '€€€', 4: '€€€€' };
+function guiasTxt(r) {
+  const g = [];
+  if (+r.michelin) g.push(+r.michelin === 1 ? '1 estrella Michelin' : r.michelin + ' estrellas Michelin');
+  if (r.bib) g.push('Bib Gourmand');
+  if (+r.soles) g.push(+r.soles === 1 ? '1 Sol Repsol' : r.soles + ' Soles Repsol');
+  return g;
+}
+function textosFicha(r) {
+  const lugar = lugarSitio(r), cuando = mesAnio(r.resena.f);
+  const titulo = (r.nombre + (r.localidad ? ', ' + r.localidad : '') + ' · TabiBite').slice(0, 120);
+  const ogTitulo = (r.nombre + (lugar ? ' · ' + lugar : '')).slice(0, 120);
+  let desc = 'Probado por @pbrionesmqz' + (cuando ? ' (' + cuando + ')' : '') + '. ';
+  if (r.platoFavorito) desc += 'Lo que más le gustó: ' + String(r.platoFavorito).slice(0, 80) + '. ';
+  const resto = 250 - desc.length;
+  const ext = resto > 60 ? extractoResena(r.resena.t, resto - 2) : '';
+  if (ext) desc += '«' + ext + '»';
+  return { titulo, ogTitulo, desc: desc.trim(), lugar, cuando };
+}
+// Datos del restaurante para los buscadores (schema.org). Sin puntuación: Pablo no pone notas.
+function jsonLdSitio(r, url) {
+  const pais = r.coleccion === 'portugal' ? 'PT' : r.coleccion === 'italia' ? 'IT' : 'ES';
+  const o = { '@context': 'https://schema.org', '@type': 'Restaurant', name: r.nombre, url };
+  const dir = { '@type': 'PostalAddress', addressCountry: pais };
+  if (r.direccion) dir.streetAddress = String(r.direccion).slice(0, 200);
+  if (r.localidad) dir.addressLocality = r.localidad;
+  if (r.provincia) dir.addressRegion = r.provincia;
+  o.address = dir;
+  if (r.lat != null && r.lng != null && r.lat !== '' && r.lng !== '') o.geo = { '@type': 'GeoCoordinates', latitude: +r.lat, longitude: +r.lng };
+  if (r.tipoCocina) o.servesCuisine = r.tipoCocina;
+  if (PRECIO_TXT[r.precio]) o.priceRange = PRECIO_TXT[r.precio];
+  if (/^https:\/\//.test(r.urlMaps || '')) o.hasMap = r.urlMaps;
+  const rev = { '@type': 'Review', author: { '@type': 'Person', name: 'Pablo Briones', url: 'https://x.com/pbrionesmqz' }, reviewBody: textoResena(r.resena.t).slice(0, 4000) };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(r.resena.f || ''))) rev.datePublished = r.resena.f;
+  if (r.resena.u) rev.url = r.resena.u;
+  o.review = rev;
+  // Dentro de <script> no puede aparecer «</»: se escribe «<» como \u003c
+  return '<script type="application/ld+json">' + JSON.stringify(o).replace(/</g, '\\u003c') + '</script>\n';
+}
+function noscriptSitio(r, t, base) {
+  const sl = paginaDe(r), info = sl && PAGINAS ? PAGINAS[sl] : null;
+  const datos = [r.tipoCocina, PRECIO_TXT[r.precio]].concat(guiasTxt(r)).filter(Boolean);
+  const parrafos = textoResena(r.resena.t).split(/\n\s*\n/).map(p => '<p>' + escHtml(p).replace(/\n/g, '<br>') + '</p>').join('');
+  let s = '<noscript><article class="seo"><h1>' + escHtml(r.nombre) + '</h1>';
+  if (t.lugar) s += '<p>' + escHtml(t.lugar) + '</p>';
+  if (r.direccion) s += '<p>' + escHtml(r.direccion) + '</p>';
+  if (datos.length) s += '<p>' + escHtml(datos.join(' · ')) + '</p>';
+  s += '<p>Probado por @pbrionesmqz' + (t.cuando ? ' · ' + escHtml(t.cuando) : '') + '</p>';
+  if (r.platoFavorito) s += '<h2>Lo que más me gustó</h2><p>' + escHtml(r.platoFavorito) + '</p>';
+  s += '<h2>Reseña de @pbrionesmqz</h2>' + parrafos;
+  if (/^https:\/\/(x|twitter)\.com\//.test(r.resena.u || '')) s += '<p><a href="' + escHtml(r.resena.u) + '">Leer en X</a></p>';
+  if (/^https:\/\//.test(r.urlMaps || '')) s += '<p><a href="' + escHtml(r.urlMaps) + '">Cómo llegar (Google Maps)</a></p>';
+  const lista = info ? (info.tipo === 'lista' && info.key === 'carretera' ? 'Paradas de carretera' : 'Dónde comer en ' + info.nombre) : '';
+  s += '<p>' + (lista ? '<a href="' + escHtml(base + '/' + sl) + '">' + escHtml(lista) + '</a> · ' : '') + '<a href="' + escHtml(base + '/') + '">TabiBite · Dónde comer cuando viajas</a></p>';
+  return s + '</article></noscript>';
+}
+// La web de siempre vive en la raíz: en /r/<id> sus enlaces relativos («css/app.css») irían a /r/css/app.css.
+// Se pasan a absolutos («/css/app.css»); los «#…», los «/…» y los que llevan http(s), data o mailto no se tocan.
+function rutasAbsolutas(html) {
+  return html.replace(/(\s(?:src|href))="(?![#\/]|[a-z][a-z0-9+.-]*:)([^"]*)"/gi, (x, a, v) => a + '="/' + v + '"');
+}
+async function paginaSitio(env, m, r, base) {
+  const html = await leerIndex(env);
+  if (!html) return new Response(null, { status: 302, headers: { 'Location': '/?ref=enlace#r-' + r.id, 'Cache-Control': 'no-store' } });
+  const t = textosFicha(r), url = base + '/r/' + r.id, img = imagenSitio(r, base);
+  let out = conCabecera(html, { titulo: t.titulo, desc: t.desc }, url, img, r.nombre + ' · TabiBite');
+  // og:title y twitter:title sin «· TabiBite» (ya lo dice la tarjeta); el <title> de la pestaña sí lo lleva
+  out = out.replace(/(<meta (?:property="og:title"|name="twitter:title") content=")[^"]*"/g, (x, a) => a + escHtml(t.ogTitulo) + '"');
+  out = out.replace(/<\/head>/i, x => jsonLdSitio(r, url) + x);
+  out = rutasAbsolutas(out).replace(/<body([^>]*)>/i, x => x + '\n' + noscriptSitio(r, t, base));
+  const cab = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' };
+  if (!lanzado(env)) cab['X-Robots-Tag'] = 'noindex';   // beta: que Google no la indexe todavía (igual que la portada)
+  return new Response(out, { status: 200, headers: cab });
+}
+// Todos los sitios con página propia (para el mapa del sitio y las páginas de provincia). Se guarda con cada copia de la lista.
+const CON_PAGINA = new WeakMap();
+function sitiosConPagina(m, env) {
+  if (CON_PAGINA.has(m)) return CON_PAGINA.get(m);
+  const codigos = new Set(), out = [];
+  (m._c ? m._c() : []).forEach(x => codigos.add(x[1]));
+  codigos.forEach(code => { m.provincia(code).forEach(f => { if (conPagina(f, env)) out.push(f); }); });
+  CON_PAGINA.set(m, out);
+  return out;
+}
+
+// Mapa del sitio para los buscadores: la portada, las páginas con algún sitio y los sitios con reseña
 async function mapaDelSitio(env, ctx) {
   const base = origenes(env)[0] || 'https://tabibite.com';
   let m = null;
@@ -1535,6 +1682,7 @@ async function mapaDelSitio(env, ctx) {
   const fecha = m && m.resumen && m.resumen.gen ? String(m.resumen.gen).slice(0, 10) : '';
   const urls = [base + '/'];
   if (m && PAGINAS) Object.keys(PAGINAS).forEach(k => { if (datosPagina(m, PAGINAS[k]).n > 0) urls.push(base + '/' + k); });
+  if (m) sitiosConPagina(m, env).forEach(f => urls.push(base + '/r/' + encodeURIComponent(f.id)));
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
     urls.map(u => '<url><loc>' + escHtml(u) + '</loc>' + (fecha ? '<lastmod>' + fecha + '</lastmod>' : '') + '</url>').join('\n') + '\n</urlset>\n';
   return new Response(xml, { status: 200, headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
