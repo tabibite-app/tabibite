@@ -94,7 +94,7 @@
       'about.helpT': '¿Falta algo o algo ha cambiado?', 'about.thanks': 'Gracias a las {n} personas que ya han recomendado sitios.',
       'about.stats': '{n} sitios en {p} provincias{extra}.', 'about.andPT': ', Portugal', 'about.andIT': ' e Italia',
       'about.beta': 'Es una versión nueva: si algo falla, avísame desde la ficha del restaurante.',
-      'about.small': 'Mapa: © OpenStreetMap y Protomaps. Límites provinciales: IGN. Pueblos y ciudades: GeoNames. Sin cookies: tus guardados se quedan solo en este dispositivo.',
+      'about.small': 'Mapa: © OpenStreetMap y Protomaps. Límites provinciales: IGN. Direcciones: CartoCiudad, © IGN. Pueblos y ciudades: GeoNames. Sin cookies: tus guardados se quedan solo en este dispositivo.',
       // Guía de instalación (#instalar). {web}, {more}, {share}… se cambian por el botón dibujado
       'inst.title': 'Instala TabiBite en tu móvil', 'inst.sub': 'Se abre como una app, sin pasar por ninguna tienda, y se actualiza sola.',
       'inst.ya': 'Ya la tienes instalada. ¡A comer bien!', 'inst.pc': 'Ordenador', 'inst.ahora': 'Instalar ahora', 'inst.aMano': 'O hazlo a mano:',
@@ -232,7 +232,7 @@
       'about.helpT': 'Something missing or changed?', 'about.thanks': 'Thanks to the {n} people who have already recommended places.',
       'about.stats': '{n} places in {p} Spanish provinces{extra}.', 'about.andPT': ', Portugal', 'about.andIT': ' and Italy',
       'about.beta': 'This is a new version: if something breaks, let me know from any restaurant page.',
-      'about.small': 'Map: © OpenStreetMap and Protomaps. Province borders: IGN. Towns and cities: GeoNames. No cookies: your saved places stay on this device.',
+      'about.small': 'Map: © OpenStreetMap and Protomaps. Province borders: IGN. Addresses: CartoCiudad, © IGN. Towns and cities: GeoNames. No cookies: your saved places stay on this device.',
       'inst.title': 'Install TabiBite on your phone', 'inst.sub': 'It opens like an app, with no app store, and updates itself.',
       'inst.ya': 'You already have it installed. Enjoy your meal!', 'inst.pc': 'Computer', 'inst.ahora': 'Install now', 'inst.aMano': 'Or do it by hand:',
       'inst.boton': 'Install on your phone',
