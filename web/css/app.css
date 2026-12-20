@@ -28,7 +28,7 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);-webkit-font-smoothing:antialiased;overflow:hidden;-webkit-tap-highlight-color:transparent}
 button,input,select{font:inherit;color:inherit}
 /* Con dos dedos o doble toque se agranda el mapa, nunca la página entera (en el iPhone dejaba la cabecera fuera de la pantalla) */
-html{touch-action:pan-x pan-y}
+html{touch-action:manipulation}
 button{cursor:pointer;background:none;border:0;padding:0}
 a{color:var(--blue)}
 svg{width:20px;height:20px;flex:none}
@@ -141,6 +141,8 @@ html.en-app .borde-ios{display:block;position:fixed;z-index:7;top:0;left:0;right
 .list-trust{margin:-4px 0 12px;font-size:13px;line-height:1.45;color:var(--ink-3)}
 .list-trust .link{display:inline;min-height:0;font-size:13px;padding:0;vertical-align:baseline}
 .list-trust[hidden]{display:none}
+/* En pantallas táctiles, 16 px: con menos, el iPhone se acerca solo al tocar «Ordenar» (ahora que se puede ampliar la página) */
+@media (pointer:coarse){.list-head .sort select{font-size:16px}}
 .lh-share{width:34px;height:34px;flex:none;color:var(--ink-2)}
 .lh-share svg{width:18px;height:18px}
 .lh-share[hidden]{display:none}
