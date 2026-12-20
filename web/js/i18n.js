@@ -5,7 +5,7 @@
 
   var STR = {
     es: {
-      title: '{app} · Restaurantes de confianza',
+      title: '{app} · Dónde comer cuando viajas',
       'lang.group': 'Idioma',
       install: 'Instalar', tip: 'Invítame a una caña', tipDetail: '¿Te ha servido? Invítame a una caña',
       'search.ph': 'Restaurante, ciudad o provincia', 'search.phIn': 'Buscar en {x}…', 'legal.link': 'Aviso legal y privacidad', 'map.acercar': '{n} sitios. Acercar', 'map.tu': 'Tu ubicación',
@@ -143,7 +143,7 @@
       collSites: '{n} sitios', youAreHere: 'Tu ubicación'
     },
     en: {
-      title: '{app} · Trusted restaurants',
+      title: '{app} · Where to eat when you travel',
       'lang.group': 'Language',
       install: 'Install', tip: 'Buy me a caña', tipDetail: 'Found it useful? Buy me a caña',
       'search.ph': 'Restaurant, city or province', 'search.phIn': 'Search in {x}…', 'legal.link': 'Legal notice & privacy', 'map.acercar': '{n} places. Zoom in', 'map.tu': 'Your location',
@@ -302,8 +302,12 @@
     'cocinas del mundo': 'World cuisines', 'tienda y para llevar': 'Food shops & takeaway'
   };
 
+  // Buscadores y vistas previas: siempre en castellano. Google lee las páginas con un navegador en inglés y,
+  // sin esto, indexaría la web traducida («Trusted restaurants», «Grill & meat»…) (20/12/2026)
+  var BUSCADOR = /googlebot|google-inspectiontool|googleother|storebot-google|adsbot-google|mediapartners-google|bingbot|bingpreview|adidxbot|duckduckbot|yandex|baiduspider|applebot|petalbot|seznambot|qwantbot|slurp|ecosia|chrome-lighthouse|facebookexternalhit|twitterbot|linkedinbot|\bbot\b|crawler|spider/i;
   function detect() {
     var saved = null;
+    if (BUSCADOR.test((navigator && navigator.userAgent) || '')) return 'es';
     try { saved = localStorage.getItem('tb_lang'); } catch (e) { /* sin almacenamiento */ }
     if (saved === 'es' || saved === 'en') return saved;
     // Español si el navegador lo tiene en cualquier puesto (un móvil en inglés con el español de segundo idioma);
@@ -330,10 +334,20 @@
     try { localStorage.setItem('tb_lang', TB.lang); } catch (e) { /* sin almacenamiento */ }
     TB.applyStatic();
   };
+  // Título de la pestaña: el que trae la página (el servidor pone uno propio a cada provincia, lista y ficha /r/…,
+  // y es el que ve Google). Solo la portada en inglés usa el traducido; una provincia o una ficha en inglés
+  // conservan el suyo (nombre del sitio y lugar) (20/12/2026)
+  var TITULO_PAGINA = (typeof document !== 'undefined' && document.title) || '';
+  function tituloPestana() {
+    var can = document.querySelector('link[rel="canonical"]'), propia = false;
+    try { propia = !!can && new URL(can.href, location.href).pathname.replace(/\/+$/, '') !== ''; } catch (e) { propia = !!can; }
+    if (TITULO_PAGINA && (TB.lang === 'es' || propia)) return TITULO_PAGINA;
+    return TB.t('title');
+  }
   // Pinta los textos fijos del HTML: data-i18n (texto), data-i18n-ph (placeholder), data-i18n-aria, data-i18n-title
   TB.applyStatic = function () {
     document.documentElement.lang = TB.lang;
-    document.title = TB.t('title');
+    document.title = tituloPestana();
     document.querySelectorAll('[data-i18n]').forEach(function (el) { el.textContent = TB.t(el.dataset.i18n); });
     document.querySelectorAll('[data-i18n-ph]').forEach(function (el) { el.placeholder = TB.t(el.dataset.i18nPh); });
     document.querySelectorAll('[data-i18n-aria]').forEach(function (el) { el.setAttribute('aria-label', TB.t(el.dataset.i18nAria)); });
