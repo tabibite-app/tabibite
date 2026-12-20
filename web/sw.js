@@ -1,11 +1,11 @@
 /* TabiBite — service worker: la app abre sin conexión y guarda la última lista descargada.
    Sube VERSION cada vez que publiques cambios en el código para que los móviles se actualicen. */
-var VERSION = 'tb-v74';
+var VERSION = 'tb-v75';
 var SHELL = [
   './', 'index.html', 'css/app.css', 'js/config.js', 'js/provinces.js', 'js/core.js', 'js/datos.js', 'js/i18n.js', 'js/store.js', 'js/map.js', 'js/app.js',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'vendor/pmtiles.js', 'data/basemap.json',
   'fonts/pjs-400.woff2', 'fonts/pjs-600.woff2', 'fonts/pjs-700.woff2', 'fonts/pjs-800.woff2', 'fonts/fraunces-800.woff2',
-  'icons/icon.svg', 'icons/favicon.svg', 'icons/icon-192.png', 'manifest.webmanifest'
+  'icons/icon.svg', 'icons/favicon.svg', 'icons/sello.svg', 'icons/icon-192.png', 'manifest.webmanifest'
 ];
 
 self.addEventListener('install', function (e) {
