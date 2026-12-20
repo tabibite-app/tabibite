@@ -38,6 +38,13 @@ svg{width:20px;height:20px;flex:none}
 
 /* ---------- Estructura (móvil primero) ---------- */
 .app{position:relative;height:100dvh;overflow:hidden}
+/* iOS 26/27, solo en la app instalada en el móvil: el sistema emborrona la parte de arriba de la pantalla salvo que la página
+   tenga una barra fija, arriba, a todo lo ancho y de color opaco. Esta franja de 11 px declara el blanco pero no pinta nada
+   (background-clip:text sin texto): el iPhone pinta la barra de estado de blanco y quita el difuminado, y la cabecera
+   se ve igual que siempre. Más de 10 px de alto para que iOS lea el color declarado (20/12/2026) */
+.borde-ios{display:none}
+html.en-app .borde-ios{display:block;position:fixed;z-index:7;top:0;left:0;right:0;height:11px;background-color:#fff;-webkit-background-clip:text;background-clip:text;color:transparent}
+@media (display-mode:standalone){.borde-ios{display:block;position:fixed;z-index:7;top:0;left:0;right:0;height:11px;background-color:#fff;-webkit-background-clip:text;background-clip:text;color:transparent}}
 .top{position:absolute;z-index:6;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 16px 6px}
 .controls{position:absolute;z-index:6;left:0;right:0;top:calc(env(safe-area-inset-top) + 58px);padding:0 16px}
 .app[data-view=map] .top{background:linear-gradient(#fff 55%,rgba(255,255,255,0))}

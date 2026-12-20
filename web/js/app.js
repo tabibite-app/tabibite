@@ -30,6 +30,8 @@
       if (navigator.sendBeacon) navigator.sendBeacon(u); else fetch(u, { method: 'POST', keepalive: true }).catch(function () {});
     } catch (e) { /* nunca molesta */ }
   }
+  // App instalada en el móvil: lo marca en <html> (franja «borde-ios» de app.css contra el difuminado de iOS 26/27)
+  try { if (enApp()) document.documentElement.classList.add('en-app'); } catch (e) { /* sin matchMedia */ }
   function medirApertura() {
     var p = new URLSearchParams(location.search), ref = '';
     try { if (document.referrer) { var h = new URL(document.referrer).hostname; if (h !== location.hostname) ref = h; } } catch (e) { /* sin origen */ }
