@@ -1471,23 +1471,44 @@ function datosPagina(m, info, env) {
     fichas = n ? m.coleccion(info.key) : [];
     probados = fichas.filter(f => f.probado).length;
   }
-  const imprescindibles = fichas.filter(f => f.imprescindible && !f.pendiente).slice(0, 12);
+  const todosImp = fichas.filter(f => f.imprescindible && !f.pendiente);
+  const imprescindibles = todosImp.slice(0, 12);
+  // Lo que más hay en la página (para su descripción): las 3 categorías con más sitios, sin pendientes
+  const cuenta = {};
+  fichas.forEach(f => { if (!f.pendiente) (Array.isArray(f.categorias) ? f.categorias : String(f.categorias || '').split('|')).forEach(c => { c = String(c || '').trim(); if (c) cuenta[c] = (cuenta[c] || 0) + 1; }); });
+  const cats = Object.keys(cuenta).sort((x, y) => cuenta[y] - cuenta[x] || x.localeCompare(y, 'es')).slice(0, 3);
   // Los que tienen reseña de Pablo (y su página /r/…): enlazados desde aquí para que los buscadores los encuentren
   const ya = new Set(imprescindibles.map(f => f.id));
   const conResena = env ? fichas.filter(f => !ya.has(f.id) && conPagina(f, env)).slice(0, 300) : [];
-  return { n, probados, imprescindibles, conResena };
+  return { n, probados, imprescindibles, nImp: todosImp.length, cats, conResena };
 }
+// Las categorías dentro de una frase («sobre todo tapas y raciones, cocina asiática…»)
+const CAT_FRASE = { 'Asiática': 'cocina asiática', 'Italiana': 'cocina italiana', 'Latinoamericana': 'cocina latinoamericana',
+  'Sidrería': 'sidrerías', 'Chiringuito': 'chiringuitos', 'Tienda': 'tiendas' };
 function textosPagina(info, d) {
   const lugar = info.nombre;
   const titulo = info.tipo === 'lista' && info.key === 'carretera' ? 'Paradas de carretera: dónde parar a comer · TabiBite' : 'Dónde comer en ' + lugar + ' · TabiBite';
   const cuantos = d.n === 1 ? '1 sitio' : fmtNum(d.n) + ' sitios';
   let desc;
+  const lo = (d.cats || []).map(c => CAT_FRASE[c] || c.charAt(0).toLowerCase() + c.slice(1));
+  // «a, b y c»; si alguna ya lleva «y» (tapas y raciones), solo comas para que se entienda
+  const unir = xs => xs.length < 2 ? xs.join('') : xs.some(x => / y /.test(x)) ? xs.join(', ') : xs.slice(0, -1).join(', ') + ' y ' + xs[xs.length - 1];
+  const sobreTodo = lo.length ? 'sobre todo ' + unir(lo) : 'bares, tabernas y restaurantes';
   if (info.tipo === 'lista' && info.key === 'carretera') desc = cuantos + ' para parar a comer bien en la carretera, recomendados por gente con buen paladar.';
-  else desc = cuantos + ' en ' + lugar + ' recomendados por gente con buen paladar: bares, tabernas y restaurantes.';
+  else desc = cuantos + ' en ' + lugar + ' recomendados por gente con buen paladar: ' + sobreTodo + '.';
   if (!d.n) desc = 'Dónde comer en ' + lugar + ': la lista de @pbrionesmqz, recomendada por gente con buen paladar.';
   else if (d.probados) desc += ' ' + fmtNum(d.probados) + ' probados por @pbrionesmqz.';
   return { titulo, desc: desc.slice(0, 300), h1: info.tipo === 'lista' && info.key === 'carretera' ? 'Paradas de carretera' : 'Dónde comer en ' + lugar };
 }
+// Migas de pan para los buscadores: Inicio › Madrid › La Tasquería
+function jsonLdMigas(pasos) {
+  const o = { '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+    itemListElement: pasos.map((p, i) => ({ '@type': 'ListItem', position: i + 1, name: p[0], item: p[1] })) };
+  return '<script type="application/ld+json">' + JSON.stringify(o).replace(/</g, '\\u003c') + '</script>\n';
+}
+// En las páginas propias (provincia, lista, ficha) la bienvenida de la portada no se ve: se manda ya escondida para que
+// no aparezca un momento y desaparezca (salto en pantalla y peor nota de Google en velocidad)
+function sinBienvenida(html) { return html.replace('<div class="sheet welcome" id="welcome">', '<div class="sheet welcome" id="welcome" hidden>'); }
 // Quita la cabecera de compartir de index.html (título, descripción, og:*, twitter:*, canónica) y pone la de la página
 function conCabecera(html, t, url, img, alt) {
   const cab = '<title>' + escHtml(t.titulo) + '</title>\n' +
@@ -1534,7 +1555,8 @@ async function paginaPropia(request, env, ctx, slug) {
   catch (e) { m = null; }
   const d = m ? datosPagina(m, info, env) : { n: 0, probados: 0, imprescindibles: [], conResena: [] };
   const t = textosPagina(info, d), url = base + '/' + slug, img = base + '/og/' + slug + '.png';
-  let out = conCabecera(html, t, url, img, t.h1 + ' · TabiBite');
+  let out = sinBienvenida(conCabecera(html, t, url, img, t.h1 + ' · TabiBite'));
+  out = out.replace(/<\/head>/i, x => jsonLdMigas([['TabiBite', base + '/'], [info.nombre, url]]) + x);
   out = out.replace(/<body([^>]*)>/i, (x) => x + '\n' + resumenNoscript(t, d, base));
   const cab = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' };
   if (!lanzado(env)) cab['X-Robots-Tag'] = 'noindex';   // beta: que Google no la indexe todavía (igual que la portada)
@@ -1599,7 +1621,10 @@ function guiasTxt(r) {
 }
 function textosFicha(r) {
   const lugar = lugarSitio(r), cuando = mesAnio(r.resena.f);
-  const titulo = (r.nombre + (r.localidad ? ', ' + r.localidad : '') + ' · TabiBite').slice(0, 120);
+  // Lo que se busca en Google: «<sitio> opinión», «qué pedir en <sitio>». Si no cabe, primero se quita «· TabiBite».
+  const nom = r.nombre + (r.localidad ? ', ' + r.localidad : '');
+  const que = ': opinión' + (r.platoFavorito || r.especialidad ? ' y qué pedir' : '');
+  const titulo = (nom + que + ' · TabiBite').length <= 70 ? nom + que + ' · TabiBite' : (nom + que).length <= 70 ? nom + que : (nom + ' · TabiBite').slice(0, 120);
   const ogTitulo = (r.nombre + (lugar ? ' · ' + lugar : '')).slice(0, 120);
   let desc = 'Probado por @pbrionesmqz' + (cuando ? ' (' + cuando + ')' : '') + '. ';
   if (r.platoFavorito) desc += 'Lo que más le gustó: ' + String(r.platoFavorito).slice(0, 80) + '. ';
@@ -1654,10 +1679,12 @@ async function paginaSitio(env, m, r, base) {
   const html = await leerIndex(env);
   if (!html) return new Response(null, { status: 302, headers: { 'Location': '/?ref=enlace#r-' + r.id, 'Cache-Control': 'no-store' } });
   const t = textosFicha(r), url = base + '/r/' + r.id, img = imagenSitio(r, base);
-  let out = conCabecera(html, { titulo: t.titulo, desc: t.desc }, url, img, r.nombre + ' · TabiBite');
+  let out = sinBienvenida(conCabecera(html, { titulo: t.titulo, desc: t.desc }, url, img, r.nombre + ' · TabiBite'));
   // og:title y twitter:title sin «· TabiBite» (ya lo dice la tarjeta); el <title> de la pestaña sí lo lleva
   out = out.replace(/(<meta (?:property="og:title"|name="twitter:title") content=")[^"]*"/g, (x, a) => a + escHtml(t.ogTitulo) + '"');
-  out = out.replace(/<\/head>/i, x => jsonLdSitio(r, url) + x);
+  const sl = paginaDe(r), info = sl && PAGINAS ? PAGINAS[sl] : null;
+  const migas = [['TabiBite', base + '/']].concat(info ? [[info.nombre, base + '/' + sl]] : [], [[r.nombre, url]]);
+  out = out.replace(/<\/head>/i, x => jsonLdSitio(r, url) + jsonLdMigas(migas) + x);
   out = rutasAbsolutas(out).replace(/<body([^>]*)>/i, x => x + '\n' + noscriptSitio(r, t, base));
   const cab = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' };
   if (!lanzado(env)) cab['X-Robots-Tag'] = 'noindex';   // beta: que Google no la indexe todavía (igual que la portada)

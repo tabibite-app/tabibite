@@ -28,6 +28,7 @@
 <meta name="twitter:image" content="https://tabibite.com/icons/og.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="css/app.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"TabiBite","alternateName":"TabiBite · Dónde comer cuando viajas","url":"https://tabibite.com/","inLanguage":["es","en"]}</script>
 </head>
 <body>
 <!-- iOS 26/27, app instalada: franja invisible para que el iPhone no emborrone la cabecera (ver app.css «borde-ios») -->
@@ -77,7 +78,7 @@
 
 <div class="app" id="app" data-view="map">
   <header class="top">
-    <button class="brand" id="btnAbout" data-i18n-aria="home" data-i18n-title="home">
+    <button class="brand" id="btnAbout" data-i18n-aria="home.aria" data-i18n-title="home">
       <img class="brand-ic" src="icons/sello.svg" width="30" height="30" alt="">
       <span class="brand-name" id="brandName"><span class="brand-a">Tabi</span>Bite</span><span class="beta" id="betaBadge">beta</span>
     </button>
@@ -86,10 +87,10 @@
       <button class="btn-sug" id="btnSugerirTop" type="button" data-i18n-aria="suggest" data-i18n-title="suggest"><svg aria-hidden="true"><use href="#i-plus"/></svg><span class="lbl-largo" data-i18n="suggest">Sugerir un sitio</span><span class="lbl-corto" data-i18n="suggestShort">Sugerir</span></button>
       <button class="icon-btn btn-info" id="btnInfo" type="button" data-i18n-aria="about.title" data-i18n-title="about.title"><svg><use href="#i-info"/></svg></button>
       <div class="lang-switch" id="langSwitch" role="group" data-i18n-aria="lang.group">
-        <button type="button" data-lang="es" lang="es" aria-label="Español">ES</button>
-        <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
+        <button type="button" data-lang="es" lang="es" aria-label="ES, español">ES</button>
+        <button type="button" data-lang="en" lang="en" aria-label="EN, English">EN</button>
       </div>
-      <button class="btn-ghost" id="btnInstall" hidden><svg><use href="#i-install"/></svg><span data-i18n="install">Instalar</span></button>
+      <button class="btn-ghost" id="btnInstall" data-i18n-aria="install" hidden><svg><use href="#i-install"/></svg><span data-i18n="install">Instalar</span></button>
       <a class="btn-tip" id="btnTip" target="_blank" rel="noopener" hidden><svg><use href="#i-beer"/></svg><span data-i18n="tip">Invítame a una caña</span></a>
     </div>
   </header>
@@ -126,6 +127,7 @@
           </select>
         </label>
       </div>
+      <p class="list-trust" id="listTrust"><span data-i18n="trust.line">Recomendados por gente que ha comido allí. Ningún restaurante paga por aparecer.</span> <button class="link" type="button" id="listTrustHow" data-i18n="trust.how">Cómo entra un sitio</button></p>
       <button class="near-cta" id="nearCta" hidden><svg><use href="#i-locate"/></svg><span data-i18n="near.cta">Ver primero lo más cerca de ti</span></button>
       <div class="list" id="list"></div>
       <p class="list-note" id="listNote" hidden></p>
@@ -155,10 +157,10 @@
 
       <div class="sheet welcome" id="welcome">
         <div class="grab" aria-hidden="true"></div>
-        <h1 class="welcome-title" id="welcomeTitle"></h1>
-        <p class="welcome-sub" data-i18n="welcome.sub"></p>
-        <button class="btn-primary" id="btnWelcomeLocate"><svg><use href="#i-pin"/></svg><span data-i18n="welcome.locate"></span></button>
-        <p class="welcome-or" data-i18n="welcome.or"></p>
+        <h1 class="welcome-title" id="welcomeTitle">Explora más de 3.000 sitios fiables</h1>
+        <p class="welcome-sub" data-i18n="welcome.sub">Recomendados por gente con buen paladar que ha comido allí. Ningún restaurante paga por aparecer.</p>
+        <button class="btn-primary" id="btnWelcomeLocate"><svg><use href="#i-pin"/></svg><span data-i18n="welcome.locate">Usar mi ubicación actual</span></button>
+        <p class="welcome-or" data-i18n="welcome.or">O busca por provincia:</p>
         <div class="welcome-provs" id="welcomeProvs"></div>
       </div>
     </section>

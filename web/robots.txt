@@ -1,3 +1,10 @@
+# Google necesita leer /v1/resumen, /v1/provincia, /v1/lista, /v1/sitio… para ver las listas y las fichas
+# como las ve una persona. Esas respuestas llevan «X-Robots-Tag: noindex», así que no salen solas en los buscadores.
+# Lo que no le sirve a nadie de fuera: contadores, formularios y el panel privado.
 User-agent: *
-Disallow: /v1/
+Disallow: /v1/e
+Disallow: /v1/aviso
+Disallow: /v1/plus
+Disallow: /v1/metricas
+Disallow: /metricas.html
 Sitemap: https://tabibite.com/sitemap.xml

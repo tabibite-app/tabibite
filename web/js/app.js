@@ -620,6 +620,7 @@
     if (!more) { S.shown = 0; list.innerHTML = ''; if (!isDesktop()) $('#listPane').scrollTop = 0; }
     var scope = islaActiva() ? t('inScope', { x: islaActiva().name }) : S.prov ? t('inScope', { x: pn(provByCode(S.prov)) }) : S.coll ? ' · ' + collLabel(S.coll) : '';
     var shownN = S.scope === 'inicio' || S.scope === 'buscar' ? S.total : textN;
+    $('#listTrust').hidden = !!S.onlyFavs;
     $('#count').innerHTML = S.scope === 'cerca'
       ? '<b>' + TB.fmtInt(n) + '</b> ' + esc(t('nearCount'))
       : !textN && S.cercaN ? '<b>' + TB.fmtInt(S.cercaN) + '</b> ' + esc(t('cerca.countSolo', { lugar: S.lugar.nombre }))
@@ -1847,6 +1848,7 @@
     });
     $('#btnInfo').addEventListener('click', function () { renderAbout(); openModal('#aboutModal'); });
     $('#footAbout').addEventListener('click', function () { renderAbout(); openModal('#aboutModal'); });
+    $('#listTrustHow').addEventListener('click', function () { renderAbout(); openModal('#aboutModal'); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var abierto = document.querySelector('.modal:not([hidden])'); if (abierto) closeModals(); else closeDetail(); } });
     window.addEventListener('hashchange', function () { handleHash(false); });
     desktopMQ.addEventListener('change', function () { renderChips(); TB.Map.resize(); updatePills(); syncLayout(); });
